@@ -1,0 +1,12 @@
+services:
+
+  collector:
+    volumes:
+      - ./config/collector.intake.yaml:/conf/collector-config.yaml:ro
+    environment:
+      - CLIENT_ID=${CLIENT_ID}
+      - CLIENT_SECRET=${CLIENT_SECRET}
+      - TENANT_ID=${TENANT_ID}
+      - TRACES_ENDPOINT=${TRACES_ENDPOINT}
+      - LOGS_ENDPOINT=${LOGS_ENDPOINT}
+      - METRICS_ENDPOINT=${METRICS_ENDPOINT}

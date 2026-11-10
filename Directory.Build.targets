@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Match Foundry Local's native RID during restore, when package targets are excluded. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+  </PropertyGroup>
+</Project>

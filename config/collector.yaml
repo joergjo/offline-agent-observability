@@ -1,0 +1,34 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+
+extensions:
+  health_check:
+    
+exporters:
+  file/no_rotation:
+    path: /file-exporter/out.log
+
+service:
+  telemetry:
+    logs:
+      level: debug
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/no_rotation]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/no_rotation]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/no_rotation]
