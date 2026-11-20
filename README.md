@@ -1,6 +1,10 @@
 # Offline mining-site agent observability
 
-`src/DemoAgent` is a .NET 10 / C# console demonstration of Microsoft Agent
+The C# sample lives in [`sample-agents/demo-agent-cs`](sample-agents/demo-agent-cs).
+The sibling directories `demo-agent-go` and `demo-agent-py` are placeholders.
+Shared Collector configuration and Azure deployment files stay at the repository root.
+
+The C# sample is a .NET 10 console demonstration of Microsoft Agent
 Framework, **Foundry Local**, and OpenTelemetry trace export over OTLP. It
 simulates maintenance triage for a dewatering pump at an Internet-disconnected
 mine. Inference, tools, data and the telemetry collector stay on the site.
@@ -30,12 +34,13 @@ The native macOS warnings remain unresolved; see the native-library section.
 ## Prepare before disconnecting
 
 Use .NET 10 on a platform supported by the Foundry Local SDK, with enough RAM and
-disk for the selected model. The NuGet source is configured in `NuGet.Config`:
+disk for the selected model. The NuGet source is configured in the C# sample's `NuGet.Config`:
 `https://packagefeedproxy.microsoft.io/nuget/v3/index.json`.
 
-While online:
+While online, start from the repository root:
 
 ```bash
+cd sample-agents/demo-agent-cs
 dotnet restore offline-agent-telemetry.slnx
 export FOUNDRY_LOCAL_MODEL=qwen3.5-9b
 dotnet run --project src/DemoAgent -- --prepare
@@ -84,6 +89,8 @@ model before disconnecting. For another target architecture, restore/publish
 for that platform and prepare its compatible model variant separately.
 
 ## Run at the disconnected site
+
+Run the `dotnet` commands below from `sample-agents/demo-agent-cs`.
 
 Point OTLP at a **local or site-network** collector, not a cloud endpoint:
 
@@ -220,6 +227,108 @@ A successful flush does **not** prove collector delivery; check the dashboard
 or collector itself. Without a reachable collector, export diagnostics are
 expected; the agent can still perform local inference.
 
+## Replay completed traces into Azure Monitor
+
+The offline agent and capture Collector stay at the site. On the connected
+side, [`infra/main.bicep`](infra/main.bicep) creates a Consumption Container App
+with no ingress, a read-only classic Azure Files mount, and a new Azure Monitor
+destination (Application Insights, Log Analytics, and an OTLP collection
+endpoint and rule). The app runs one replica of the same stock Collector image
+as `compose.yaml`. Its managed identity writes traces to the collection rule;
+no client secret or Application Insights connection string is needed.
+Azure Monitor routes Container Apps console and system logs to the
+`ContainerAppConsoleLogs` and `ContainerAppSystemLogs` tables in the same Log
+Analytics workspace. The file replay pipeline still sends only traces.
+
+Choose a region that supports Container Apps and
+[native Azure Monitor OTLP ingestion](https://learn.microsoft.com/azure/azure-monitor/containers/opentelemetry-protocol-ingestion).
+The deploying identity needs permission to create the resources, read the
+dedicated storage account's keys, and create the role assignment on the
+collection rule. The SMB mount uses a storage account key held by the Container
+Apps environment. The share and ingestion endpoints are network-accessible
+but require authentication; the app has no inbound endpoint.
+
+Sign in to the Azure CLI (`az login`) and use Bicep CLI 0.49.2 or newer for
+local type checking of the Storage API version. From the repo root, choose
+one of the examples below. The scripts use the currently selected Azure CLI
+subscription (`az account show`). Replace the resource group name with your
+own value. Edit `replay.bicepparam` after copying the
+[parameter template](infra/template.bicepparam) to set `namePrefix`. Keep the
+copy alongside `main.bicep` so `using './main.bicep'` resolves.
+Pass the Azure region as the third Bash argument or as `-Location` in
+PowerShell. Both scripts run `az group create`; if the group already exists,
+pass its current region. Bicep deploys the resources in that same region.
+Remove `param location` if you set it in an older parameter file.
+Creating a group requires permission at subscription scope.
+Both scripts create billable resources and print the deployment outputs.
+
+```bash
+cp infra/template.bicepparam infra/replay.bicepparam
+# Edit infra/replay.bicepparam before deploying.
+RG='my-resource-group'
+bash ./deploy.sh "$RG" infra/replay.bicepparam eastus2
+```
+
+```powershell
+Copy-Item infra/template.bicepparam infra/replay.bicepparam
+# Edit infra/replay.bicepparam before deploying.
+./deploy.ps1 -ResourceGroup 'my-resource-group' `
+    -ParametersFile infra/replay.bicepparam -Location 'eastus2'
+```
+
+The steps below use Bash commands. Keep the same Azure CLI subscription
+selected and set `RG` to the resource group used for deployment.
+
+1. Stop the offline capture Collector gracefully before copying
+   `file-exporter/out.log` so it can flush and close the file. Keep a source
+   copy. Use synthetic data for smoke tests and review traces for sensitive
+   content before transferring them across the site boundary.
+2. Set `APP` to the `collectorAppName` deployment output. Check that the app
+   is running (`az containerapp show --resource-group "$RG" --name "$APP"`)
+   and give the new identity's role assignment time to propagate before
+   publishing input.
+3. Use a separate write-capable client to mount the `fileShareName` share in
+   `storageAccountName` from the deployment outputs. Create `inbox/` on the
+   share. Copy the completed file as a unique `inbox/<run-id>.partial`, then
+   rename it on the **same share** to `inbox/<run-id>.jsonl`. The Collector
+   ignores the staging name and reads the final file from the beginning.
+   Never write directly to a matching name or overwrite a published file.
+4. Open Logs on the `logAnalyticsWorkspaceName` workspace and query for the
+   trace ID printed by the offline agent. Set the time range to include the
+   **original span timestamps**, not just the replay time.
+
+   ```kusto
+   OTelSpans
+   | where TraceId =~ "<trace-id>"
+   | project TimeGenerated, TraceId, SpanId, ParentSpanId, Name
+   | order by TimeGenerated asc
+   ```
+
+5. Once the expected spans are present, check for export errors with
+   `az containerapp logs show --resource-group "$RG" --name "$APP" --tail 50`.
+   Stop the **app**, not just its log stream, using the
+   [Container Apps stop API](https://learn.microsoft.com/rest/api/resource-manager/containerapps/container-apps/stop?view=rest-resource-manager-containerapps-2026-07-01):
+
+   ```bash
+   app_id=$(az containerapp show --resource-group "$RG" --name "$APP" --query id -o tsv)
+   az rest --method post \
+     --url "https://management.azure.com${app_id}/stop?api-version=2026-07-01"
+   az rest --method get \
+     --url "https://management.azure.com${app_id}?api-version=2026-07-01" \
+     --query properties.runningStatus -o tsv
+   ```
+
+   Confirm the status is `Stopped`; recheck if it is still transitioning.
+   Move processed files out of `inbox/` before starting the app again. For
+   another replay, use the same POST command with `/start` instead of `/stop`.
+
+The stock file receiver is alpha and keeps polling at EOF. It can reread
+files on modification or restart; this workflow does not provide exactly-once
+delivery. Stop the app between replays to avoid idle compute usage. Stopping it
+doesn't delete files or monitoring resources. If you deployed into a dedicated
+resource group, you can delete that group when you no longer need its data;
+in a shared group, delete only the resources created for this replay.
+
 ## macOS native-library warning
 
 Foundry Local 2.3.1's macOS native dependencies each contain the Objective-C
@@ -238,12 +347,15 @@ not the duplicate class definitions.
 
 ## Automated checks
 
+From the repository root:
+
 ```bash
+cd sample-agents/demo-agent-cs
 dotnet test --solution offline-agent-telemetry.slnx
 ```
 
 Tests use Microsoft.Testing.Platform v2 with xUnit.net v3.
-The root `global.json` selects the native MTP runner for .NET 10's `dotnet test`;
+The C# sample's `global.json` selects the native MTP runner for .NET 10's `dotnet test`;
 the VSTest SDK and adapter are not required. Collect coverage with Coverlet's
 MTP extension:
 

@@ -1,0 +1,174 @@
+targetScope = 'resourceGroup'
+
+@description('Lowercase resource name prefix: start with a letter, end with a letter or digit, and use only letters, digits and nonconsecutive hyphens.')
+@minLength(2)
+@maxLength(22)
+param namePrefix string
+
+var location = resourceGroup().location
+
+var shareName = 'replay'
+var collectorImage = 'otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea'
+var collectorConfig = loadTextContent('../config/collector.aca.yaml')
+
+resource collectorIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: '${namePrefix}-identity'
+  location: location
+}
+
+module monitor './monitor.bicep' = {
+  name: '${namePrefix}-monitor'
+  params: {
+    namePrefix: namePrefix
+    location: location
+    collectorPrincipalId: collectorIdentity.properties.principalId
+  }
+}
+
+resource storageAccount 'Microsoft.Storage/storageAccounts@2026-09-01' = {
+  name: 'otr${uniqueString(resourceGroup().id, namePrefix)}'
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    allowBlobPublicAccess: false
+    allowSharedKeyAccess: true
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+  }
+}
+
+resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2026-09-01' = {
+  parent: storageAccount
+  name: 'default'
+}
+
+resource share 'Microsoft.Storage/storageAccounts/fileServices/shares@2026-09-01' = {
+  parent: fileService
+  name: shareName
+  properties: {
+    enabledProtocols: 'SMB'
+  }
+}
+
+resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
+  name: '${namePrefix}-env'
+  location: location
+  properties: {
+    appLogsConfiguration: {
+      destination: 'azure-monitor'
+    }
+    workloadProfiles: [
+      {
+        name: 'Consumption'
+        workloadProfileType: 'Consumption'
+      }
+    ]
+  }
+}
+
+// The stable Diagnostic Settings API only supports the legacy 'service' setting.
+resource environmentDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  name: 'container-app-logs'
+  scope: environment
+  properties: {
+    workspaceId: monitor.outputs.workspaceId
+    logAnalyticsDestinationType: 'Dedicated'
+    logs: [
+      {
+        category: 'ContainerAppConsoleLogs'
+        enabled: true
+      }
+      {
+        category: 'ContainerAppSystemLogs'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource replayMount 'Microsoft.App/managedEnvironments/storages@2026-07-01' = {
+  parent: environment
+  name: 'replay'
+  properties: {
+    azureFile: {
+      accessMode: 'ReadOnly'
+      accountName: storageAccount.name
+      accountKey: storageAccount.listKeys().keys[0].value
+      shareName: share.name
+    }
+  }
+}
+
+resource collector 'Microsoft.App/containerApps@2026-07-01' = {
+  name: '${namePrefix}-collector'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${collectorIdentity.id}': {}
+    }
+  }
+  properties: {
+    environmentId: environment.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      activeRevisionsMode: 'Single'
+    }
+    template: {
+      containers: [
+        {
+          name: 'collector'
+          image: collectorImage
+          args: [
+            '--config=env:COLLECTOR_CONFIG'
+          ]
+          env: [
+            {
+              name: 'COLLECTOR_CONFIG'
+              value: collectorConfig
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: collectorIdentity.properties.clientId
+            }
+            {
+              name: 'TRACES_ENDPOINT'
+              value: monitor.outputs.traceEndpoint
+            }
+          ]
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+          volumeMounts: [
+            {
+              volumeName: 'replay'
+              mountPath: '/file-exporter'
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 1
+        maxReplicas: 1
+      }
+      volumes: [
+        {
+          name: 'replay'
+          storageType: 'AzureFile'
+          storageName: replayMount.name
+        }
+      ]
+    }
+  }
+}
+
+output collectorAppName string = collector.name
+output storageAccountName string = storageAccount.name
+output fileShareName string = share.name
+output logAnalyticsWorkspaceName string = monitor.outputs.workspaceName
+output applicationInsightsName string = monitor.outputs.applicationInsightsName
+output traceEndpoint string = monitor.outputs.traceEndpoint

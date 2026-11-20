@@ -1,0 +1,29 @@
+receivers:
+  otlp_json_file:
+    include:
+      - /file-exporter/inbox/*.jsonl
+    start_at: beginning
+    poll_interval: 10s
+
+processors:
+  batch:
+
+extensions:
+  azure_auth:
+    managed_identity:
+      client_id: ${env:AZURE_CLIENT_ID}
+    scopes: [https://monitor.azure.com/.default]
+
+exporters:
+  otlp_http/azuremonitor:
+    traces_endpoint: "${env:TRACES_ENDPOINT}"
+    auth:
+      authenticator: azure_auth
+
+service:
+  extensions: [azure_auth]
+  pipelines:
+    traces:
+      receivers: [otlp_json_file]
+      processors: [batch]
+      exporters: [otlp_http/azuremonitor]
