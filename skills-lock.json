@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "skills": {
+    "azure-blob-storage": {
+      "source": "MicrosoftDocs/Agent-Skills",
+      "commit": "9b16b5c7c7716949c83fc4bbdc448e0ada7f93a3",
+      "sourceType": "github",
+      "skillPath": "skills/azure-blob-storage/SKILL.md",
+      "computedHash": "f8800b864edb5865ca9b3991ee31850c33c1267a17cf4395c2a9cf2b44558694"
+    },
+    "azure-container-apps": {
+      "source": "MicrosoftDocs/Agent-Skills",
+      "commit": "9b16b5c7c7716949c83fc4bbdc448e0ada7f93a3",
+      "sourceType": "github",
+      "skillPath": "skills/azure-container-apps/SKILL.md",
+      "computedHash": "49679c332f55f69aa3d982594393a72f8266ae3677e9239c667eaf1d96317a12"
+    },
+    "azure-files": {
+      "source": "MicrosoftDocs/Agent-Skills",
+      "commit": "9b16b5c7c7716949c83fc4bbdc448e0ada7f93a3",
+      "sourceType": "github",
+      "skillPath": "skills/azure-files/SKILL.md",
+      "computedHash": "82b1b595587e81a7eb0ff3cc53a9e93d0413881cb779bd7ca4919ba677c7c5c2"
+    },
+    "azure-monitor": {
+      "source": "MicrosoftDocs/Agent-Skills",
+      "commit": "9b16b5c7c7716949c83fc4bbdc448e0ada7f93a3",
+      "sourceType": "github",
+      "skillPath": "skills/azure-monitor/SKILL.md",
+      "computedHash": "33227a4cdc949e3babb1b2c2c02915c24a6dec57fd257687d9998676a682cc18"
+    },
+    "microsoft-agent-framework": {
+      "source": "github/awesome-copilot",
+      "commit": "f10fdb8b2660ce85c98f220b2f1ca24653768a5c",
+      "sourceType": "github",
+      "skillPath": "skills/microsoft-agent-framework/SKILL.md",
+      "computedHash": "7ae3afc8cb4d054b8c1757d5b60be205b76a66127f04cf0c5819eadcb0df10b2"
+    },
+    "otel-collector": {
+      "source": "dash0hq/agent-skills",
+      "commit": "c7cdb3d02853030a8a301844b2e6bcfb17d2c5bc",
+      "sourceType": "github",
+      "skillPath": "skills/otel-collector/SKILL.md",
+      "computedHash": "8c2cf40f02ef9922106c6b993d6f16dbbddd7501db47f11dce338ff4535b3451"
+    }
+  }
+}
