@@ -1,0 +1,29 @@
+# Repository guide
+
+This solution accelerator shows how agents in disconnected environments can record OpenTelemetry locally and replay traces to Azure when connectivity is available. The [README](README.md) describes the intended architecture; the docs and implementation are still in progress. Check the code and configuration before treating a documented capability as implemented.
+
+## Sample agents
+
+The working sample is [C#/.NET 10](sample-agents/demo-agent-cs/) with Microsoft Agent Framework and Foundry Local. The Go and Python directories are placeholders. Use [sample-agents.md](sample-agents.md) for model preparation, run commands, and expected trajectories.
+
+- **Runtime:** `Program.cs` owns startup, model lifecycle, and OTLP export. Keep inference on loopback and app telemetry pointed at a local or site collector. Model downloads and Qwen cache repairs belong only in `--prepare`; `FoundryModelPreparation.cs` derives IDs from the tokenizer, preserves the original config, and rejects conflicts.
+- **Paired comparison:** In `DemoScenario.cs` and `DemoTools.cs`, preserve the same synthetic, read-only task for both variants. The default deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep the flaws in code, preserve bounded execution and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, not operating advice.
+- **Trace evidence:** Keep payload capture opt-in and synthetic-only. Treat an expired snapshot as a business outcome, not a span error. Preserve distinct agent identities and distinguish actual provider token counts from character counts.
+
+## Collector and cloud replay
+
+- **Local capture:** Read [`compose.yaml`](compose.yaml) with [`config/collector.yaml`](config/collector.yaml). The base collector receives OTLP/gRPC and writes `/file-exporter/out.log`. The C# sample emits traces only, even though the base collector also accepts metrics and logs.
+- **Compose forwarding:** Read each override with its matching collector config. `compose.azure.yaml` forwards live OTLP; `compose.intake.yaml` replays traces from `/file-exporter/out.log`. These routes use service principal credentials, separate from the sample app.
+- **Azure replay:** Start at [`infra/main.bicep`](infra/main.bicep), [`infra/monitor.bicep`](infra/monitor.bicep), and [`config/collector.aca.yaml`](config/collector.aca.yaml). The Container Apps collector reads `/file-exporter/inbox/*.jsonl` from a read-only Azure Files mount and forwards traces to Azure Monitor using a managed identity. Distinguish the local output file from the cloud inbox; the deployment scripts provision resources, not file transfer.
+
+For framework changes, read the [Microsoft Agent Framework skill](.agents/skills/microsoft-agent-framework/SKILL.md). For collector pipeline changes, read the [OpenTelemetry Collector skill](.agents/skills/otel-collector/SKILL.md).
+
+## Verify behavior changes
+
+Run `dotnet test --solution offline-agent-telemetry.slnx` from `sample-agents/demo-agent-cs` with .NET 10. Use the existing Microsoft.Testing.Platform/xUnit tests, scripted chat client, and capture transports to verify both trajectories, serialized requests, and OTLP payloads without a model download or cloud service.
+
+When checking live behavior, distinguish completed local inference, collector receipt, and Foundry Insights findings. A passing test or exporter flush does not establish collector receipt; an ingested trace does not guarantee an Insights finding. Compare both variants using observable tool counts, archive scope, reported token usage, and steady-state spans rather than model startup time.
+
+## Skills
+
+Agent skills for the Microsoft Agent Framework, Genkit Go, Azure Container Apps, Azure Files, Azure Blob Storage, Azure Monitor, and the OpenTelemetry collector are installed. Load the matching skill before writing or changing code in that area, and prefer it over memory for API names, package names and usage patterns.

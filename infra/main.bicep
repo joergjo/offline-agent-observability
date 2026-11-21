@@ -11,17 +11,11 @@ var shareName = 'replay'
 var collectorImage = 'otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea'
 var collectorConfig = loadTextContent('../config/collector.aca.yaml')
 
-resource collectorIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
-  name: '${namePrefix}-identity'
-  location: location
-}
-
 module monitor './monitor.bicep' = {
   name: '${namePrefix}-monitor'
   params: {
     namePrefix: namePrefix
     location: location
-    collectorPrincipalId: collectorIdentity.properties.principalId
   }
 }
 
@@ -106,10 +100,7 @@ resource collector 'Microsoft.App/containerApps@2026-07-01' = {
   name: '${namePrefix}-collector'
   location: location
   identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${collectorIdentity.id}': {}
-    }
+    type: 'SystemAssigned'
   }
   properties: {
     environmentId: environment.id
@@ -129,10 +120,6 @@ resource collector 'Microsoft.App/containerApps@2026-07-01' = {
             {
               name: 'COLLECTOR_CONFIG'
               value: collectorConfig
-            }
-            {
-              name: 'AZURE_CLIENT_ID'
-              value: collectorIdentity.properties.clientId
             }
             {
               name: 'TRACES_ENDPOINT'
@@ -167,8 +154,10 @@ resource collector 'Microsoft.App/containerApps@2026-07-01' = {
 }
 
 output collectorAppName string = collector.name
+output collectorPrincipalId string = collector.identity.principalId
 output storageAccountName string = storageAccount.name
 output fileShareName string = share.name
 output logAnalyticsWorkspaceName string = monitor.outputs.workspaceName
 output applicationInsightsName string = monitor.outputs.applicationInsightsName
+output dataCollectionRuleResourceId string = monitor.outputs.dataCollectionRuleResourceId
 output traceEndpoint string = monitor.outputs.traceEndpoint

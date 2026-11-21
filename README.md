@@ -43,6 +43,15 @@ TODO: How does it work?
 
 ### Cloud backend
 
+The Azure Container Apps collector uses its system-assigned managed identity to
+publish traces. Use `deploy.sh` or `deploy.ps1` to deploy the infrastructure
+and grant the collector the Monitoring Metrics Publisher role on the data
+collection rule that Azure provisions for Application Insights. The scripts
+assign the role directly after Bicep completes because the managed resource
+group blocks nested ARM deployments. The deployer needs permission to assign
+the role at the rule's scope. The collector uses the OTLP traces endpoint
+returned by Application Insights.
+
 TO DO
 
 ### Local disconnected environment

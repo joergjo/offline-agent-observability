@@ -13,7 +13,23 @@ fi
 
 az group create --name "$1" --location "$3" --output none
 
-az deployment group create \
+deployment=$(az deployment group create \
     --resource-group "$1" \
     --parameters "$2" \
+    --query '[[name, properties.outputs.collectorPrincipalId.value, properties.outputs.dataCollectionRuleResourceId.value]]' \
+    --output tsv)
+
+IFS=$'\t' read -r deployment_name principal_id rule_id <<< "$deployment"
+if [[ -z "$deployment_name" || -z "$principal_id" || "$principal_id" == None || "$rule_id" != /* ]]; then
+    printf 'Deployment did not return the collector principal ID and managed DCR resource ID.\n' >&2
+    exit 1
+fi
+
+az role assignment create \
+    --assignee-object-id "$principal_id" \
+    --assignee-principal-type ServicePrincipal \
+    --role 3913510d-42f4-4e42-8a64-420c390055eb \
+    --scope "$rule_id" --output none
+
+az deployment group show --resource-group "$1" --name "$deployment_name" \
     --query properties.outputs --output json

@@ -10,8 +10,7 @@ processors:
 
 extensions:
   azure_auth:
-    managed_identity:
-      client_id: ${env:AZURE_CLIENT_ID}
+    managed_identity: {}
     scopes: [https://monitor.azure.com/.default]
 
 exporters:

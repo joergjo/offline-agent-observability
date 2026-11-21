@@ -1,17 +1,7 @@
 param namePrefix string
 param location string
-param collectorPrincipalId string
 
-var traceStreams = [
-  'Microsoft-OTel-Traces-Spans'
-  'Microsoft-OTel-Traces-Events'
-  'Microsoft-OTel-Traces-Resources'
-]
-var insightsReference = 'replayInsights'
-var workspaceDestination = 'replayWorkspace'
-var metricsPublisherRoleId = '3913510d-42f4-4e42-8a64-420c390055eb'
-
-resource workspace 'Microsoft.OperationalInsights/workspaces@2026-03-01' = {
+resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2026-03-01' = {
   name: '${namePrefix}-law'
   location: location
   properties: {
@@ -22,84 +12,34 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2026-03-01' = {
   }
 }
 
-resource insights 'Microsoft.Insights/components@2020-02-02' = {
+resource monitorWorkspace 'Microsoft.Monitor/accounts@2025-10-03' = {
+  name: '${namePrefix}-amw'
+  location: location
+  properties: {
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource applicationInsights 'Microsoft.Insights/components@2020-02-02' = {
   name: '${namePrefix}-appi'
   location: location
   kind: 'web'
   properties: {
     Application_Type: 'web'
-    WorkspaceResourceId: workspace.id
-    IngestionMode: 'LogAnalytics'
+    WorkspaceResourceId: logAnalytics.id
     DisableLocalAuth: true
+    // Managed OTLP provisioning properties are not yet in the Bicep schema.
+    #disable-next-line BCP037
+    AzureMonitorWorkspaceResourceId: monitorWorkspace.id
+    #disable-next-line BCP037
+    AzureMonitorWorkspaceIngestionMode: 'Enabled'
   }
 }
 
-resource endpoint 'Microsoft.Insights/dataCollectionEndpoints@2024-03-11' = {
-  name: '${namePrefix}-dce'
-  location: location
-  properties: {
-    networkAcls: {
-      publicNetworkAccess: 'Enabled'
-    }
-  }
-}
-
-resource rule 'Microsoft.Insights/dataCollectionRules@2024-03-11' = {
-  name: '${namePrefix}-dcr'
-  location: location
-  properties: {
-    dataCollectionEndpointId: endpoint.id
-    references: {
-      applicationInsights: [
-        {
-          name: insightsReference
-          resourceId: insights.id
-        }
-      ]
-    }
-    directDataSources: {
-      otelTraces: [
-        {
-          name: 'replayTraces'
-          streams: traceStreams
-          enrichWithResourceAttributes: [
-            '*'
-          ]
-          enrichWithReference: insightsReference
-          replaceResourceIdWithReference: true
-        }
-      ]
-    }
-    destinations: {
-      logAnalytics: [
-        {
-          name: workspaceDestination
-          workspaceResourceId: workspace.id
-        }
-      ]
-    }
-    dataFlows: [
-      {
-        streams: traceStreams
-        destinations: [
-          workspaceDestination
-        ]
-      }
-    ]
-  }
-}
-
-resource publishTraces 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(rule.id, collectorPrincipalId, metricsPublisherRoleId)
-  scope: rule
-  properties: {
-    principalId: collectorPrincipalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', metricsPublisherRoleId)
-  }
-}
-
-output traceEndpoint string = '${endpoint.properties.logsIngestion.endpoint}/datacollectionRules/${rule.properties.immutableId}/streams/Microsoft-OTLP-Traces/otlp/v1/traces'
-output workspaceId string = workspace.id
-output workspaceName string = workspace.name
-output applicationInsightsName string = insights.name
+output applicationInsightsName string = applicationInsights.name
+output workspaceId string = logAnalytics.id
+output workspaceName string = logAnalytics.name
+#disable-next-line BCP053
+output traceEndpoint string = applicationInsights.properties.OTLPTracesEndpoint
+#disable-next-line BCP053
+output dataCollectionRuleResourceId string = applicationInsights.properties.DataCollectionRuleResourceId
