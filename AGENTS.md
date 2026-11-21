@@ -27,3 +27,9 @@ When checking live behavior, distinguish completed local inference, collector re
 ## Skills
 
 Agent skills for the Microsoft Agent Framework, Genkit Go, Azure Container Apps, Azure Files, Azure Blob Storage, Azure Monitor, and the OpenTelemetry collector are installed. Load the matching skill before writing or changing code in that area, and prefer it over memory for API names, package names and usage patterns.
+
+Use the conventional commit skill for commit messages. 
+
+## Documentation
+
+Use the `docs/decisions` directory for design decisions, and the `docs/storyboard.md` file for scenario and storyboard documentation.

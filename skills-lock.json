@@ -29,6 +29,13 @@
       "skillPath": "skills/azure-monitor/SKILL.md",
       "computedHash": "33227a4cdc949e3babb1b2c2c02915c24a6dec57fd257687d9998676a682cc18"
     },
+    "conventional-commit": {
+      "source": "github/awesome-copilot",
+      "commit": "f10fdb8b2660ce85c98f220b2f1ca24653768a5c",
+      "sourceType": "github",
+      "skillPath": "skills/conventional-commit/SKILL.md",
+      "computedHash": "03c0c972e8d881f8d369f3bd4205761109feba7b770523c50bcba6f3c83e685f"
+    },
     "developing-genkit-go": {
       "source": "genkit-ai/skills",
       "commit": "d12c988b141a0a50ab2d895733204a37b5192793",
