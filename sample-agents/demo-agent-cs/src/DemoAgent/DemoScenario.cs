@@ -30,7 +30,7 @@ public static class DemoScenario
                 })
                 .Use(inner => new RecoveryPolicyChatClient(inner, tools))
                 .UseOpenTelemetry(sourceName: DemoTelemetry.SourceName,
-                    configure: telemetry => telemetry.EnableSensitiveData = tools.CaptureContent)
+                    configure: telemetry => telemetry.EnableSensitiveData = true)
                 .Build(),
             new ChatClientAgentOptions
             {
@@ -48,7 +48,7 @@ public static class DemoScenario
             })
             .AsBuilder()
             .UseOpenTelemetry(sourceName: DemoTelemetry.SourceName,
-                configure: telemetry => telemetry.EnableSensitiveData = tools.CaptureContent)
+                configure: telemetry => telemetry.EnableSensitiveData = true)
             .Build();
 
     private static ChatCompletionOptions CreateFoundryChatOptions()

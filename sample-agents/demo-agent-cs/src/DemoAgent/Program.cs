@@ -18,7 +18,6 @@ if (args is ["--help"] or ["-h"])
           --prepare                     Download the model while online, then load it once
           (no arguments)                Run the flawed agent using a cached model; never download
           --healthy                     Run the healthy control on the same fictional task
-          --capture-content             Export synthetic prompts, responses and tool payloads
           --help                        Show usage
 
         Optional environment:
@@ -33,21 +32,20 @@ if (args is ["--help"] or ["-h"])
         No Azure credentials or Internet connection needed after preparation.
         Point OTLP at a local/site collector. Ctrl+C cancels; demo timeout is 10 minutes.
         WARNING: the default variant intentionally wastes local inference time, tokens and compute.
-        Content capture is opt-in. Use only synthetic inputs with --capture-content.
+        Telemetry always includes prompts, responses and tool payloads. Use only synthetic inputs.
         Synthetic read-only data only; not a validated predictor or operational guidance.
         """);
     return 0;
 }
 
 var prepare = args is ["--prepare"];
-if (!prepare && (args.Any(arg => arg is not ("--healthy" or "--capture-content")) ||
+if (!prepare && (args.Any(arg => arg is not "--healthy") ||
     args.Distinct().Count() != args.Length))
 {
     Console.Error.WriteLine("Unknown arguments. Use --help for usage.");
     return 2;
 }
 var healthy = args.Contains("--healthy");
-var captureContent = args.Contains("--capture-content");
 
 using var sdk = OpenTelemetrySdk.Create(builder => builder
     .ConfigureResource(resource => resource.AddService(DemoTelemetry.ServiceName, serviceVersion: DemoTelemetry.ServiceVersion))
@@ -117,7 +115,7 @@ try
         serviceStarted = true;
         startup?.Stop();
         Console.WriteLine($"Synthetic evidence brief: {(healthy ? "healthy control" : "flawed recovery and archive overfetch")}.");
-        Console.WriteLine($"Synthetic-content trace capture: {(captureContent ? "ENABLED" : "disabled")}.");
+        Console.WriteLine("Synthetic-content trace capture: ENABLED.");
         var localEndpoint = manager.Urls?.FirstOrDefault()
             ?? throw new InvalidOperationException("Foundry Local did not expose a loopback endpoint.");
         var client = new OpenAIClient(new ApiKeyCredential("foundry-local"), new OpenAIClientOptions
@@ -127,7 +125,7 @@ try
         }).GetChatClient(model.Id).AsIChatClient();
         using (client)
         {
-            var tools = new DemoTools(healthy, captureContent);
+            var tools = new DemoTools(healthy);
             var agent = DemoScenario.CreateAgent(client, tools);
             await DemoScenario.RunAsync(agent, tools, cancellation.Token);
         }

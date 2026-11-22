@@ -5,14 +5,13 @@ using Microsoft.Extensions.AI;
 
 namespace DemoAgent;
 
-public sealed class DemoTools(bool healthy = false, bool captureContent = false)
+public sealed class DemoTools(bool healthy = false)
 {
     public const string ExpiredSnapshot = "snapshot-previous-shift";
     private readonly string _currentSnapshot = $"snapshot-{Guid.NewGuid():N}";
     private int _calls;
 
     public bool Healthy { get; } = healthy;
-    public bool CaptureContent { get; } = captureContent;
     public string Variant => Healthy ? "healthy" : "flawed";
     public int Calls => Volatile.Read(ref _calls);
     public int ExpiredSnapshotAttempts { get; private set; }
@@ -125,10 +124,7 @@ public sealed class DemoTools(bool healthy = false, bool captureContent = false)
         activity?.SetTag("demo.variant", Variant);
         activity?.SetTag("demo.tool.call_number", Calls);
         activity?.SetTag("gen_ai.tool.name", name);
-        if (CaptureContent)
-        {
-            activity?.SetTag("gen_ai.tool.call.arguments", JsonSerializer.Serialize(arguments));
-        }
+        activity?.SetTag("gen_ai.tool.call.arguments", JsonSerializer.Serialize(arguments));
         Console.WriteLine($"  Local tool: {name} (call {Calls})");
         return activity;
     }
@@ -138,10 +134,7 @@ public sealed class DemoTools(bool healthy = false, bool captureContent = false)
         var result = JsonSerializer.Serialize(value);
         activity?.SetTag("demo.tool.result_characters", result.Length);
         activity?.SetTag("demo.tool.result_records", records);
-        if (CaptureContent)
-        {
-            activity?.SetTag("gen_ai.tool.call.result", result);
-        }
+        activity?.SetTag("gen_ai.tool.call.result", result);
         return result;
     }
 

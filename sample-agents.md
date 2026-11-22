@@ -120,14 +120,14 @@ docker run --rm --name mining-agent-dashboard \
 Open the authenticated dashboard URL/token printed by the container. Select
 service `example.demoagent`, then find the trace ID printed by the app.
 
-Run both variants, with synthetic-content capture explicitly enabled for analysis:
+Run both variants; synthetic-content capture is always enabled for analysis:
 
 ```bash
 # Flawed recovery and unfiltered archive query
-dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --capture-content
+dotnet run --project src/DemoAgent -c Release --no-build --no-restore
 
 # Healthy recovery and correctly scoped query
-dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --healthy --capture-content
+dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --healthy
 ```
 
 Both use a fresh conversation, an expired cached snapshot and identical fictional
@@ -174,11 +174,11 @@ tools carry `demo.variant`; agent names/IDs are stable and distinct:
 `MiningMaintenanceAgent-flawed` / `mining-maintenance-flawed` and
 `MiningMaintenanceAgent-healthy` / `mining-maintenance-healthy`.
 
-Content capture is **off by default**. With `--capture-content`, agent/chat
-instrumentation includes synthetic messages and local spans include
-`gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`. Use this only with
-synthetic data and appropriately controlled telemetry storage. These switches
-do not grant the cloud analyzer permission to read protected content.
+Content capture is **always enabled**. Agent/chat instrumentation includes
+synthetic messages and local spans include `gen_ai.tool.call.arguments` and
+`gen_ai.tool.call.result`. Use this only with synthetic data and appropriately
+controlled telemetry storage. Enabling capture does not grant the cloud analyzer
+permission to read protected content.
 
 The intentional inefficiency remains bounded: one conversation, at most eight
 function-invocation iterations, at most 12 executed tool calls, 384 output tokens

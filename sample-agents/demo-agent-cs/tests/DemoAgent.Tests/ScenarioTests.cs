@@ -52,11 +52,9 @@ public sealed class ScenarioTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task VariantsExportRealToolTrajectoriesWithOptInContent(bool healthy, bool captureContent)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task VariantsExportRealToolTrajectoriesWithContent(bool healthy)
     {
         var spans = new ConcurrentBag<Activity>();
         using var listener = new ActivityListener
@@ -80,7 +78,7 @@ public sealed class ScenarioTests
             .Build();
 
         using var client = new ScriptedChatClient();
-        var tools = new DemoTools(healthy, captureContent);
+        var tools = new DemoTools(healthy);
         await DemoScenario.RunAsync(DemoScenario.CreateAgent(client, tools), tools,
             TestContext.Current.CancellationToken);
         Assert.True(provider.ForceFlush(10_000));
@@ -130,28 +128,17 @@ public sealed class ScenarioTests
         Assert.Contains("demo.mine_maintenance", exportedText);
         Assert.Contains("gen_ai.usage.input_tokens", exportedText);
         Assert.Contains("snapshot_expired", exportedText);
-        if (captureContent)
-        {
-            Assert.Contains(ScriptedChatClient.Report, exportedText);
-            Assert.Contains("Prepare an 80-120 word evidence brief", exportedText);
-            Assert.Contains("gen_ai.tool.call.arguments", exportedText);
-            Assert.Contains("gen_ai.tool.call.result", exportedText);
-            Assert.Contains("retryable", exportedText);
-            Assert.Contains("Lubricant follow-up pending", exportedText);
-            Assert.Contains("gen_ai.input.messages", exportedText);
-            Assert.Contains("gen_ai.output.messages", exportedText);
-            var arguments = rejected.Select(span => span.GetTagItem("gen_ai.tool.call.arguments")?.ToString()).ToArray();
-            Assert.NotNull(arguments[0]);
-            Assert.All(arguments, value => Assert.Equal(arguments[0], value));
-        }
-        else
-        {
-            Assert.DoesNotContain(ScriptedChatClient.Report, exportedText);
-            Assert.DoesNotContain("Prepare an 80-120 word evidence brief", exportedText);
-            Assert.DoesNotContain("gen_ai.tool.call.arguments", exportedText);
-            Assert.DoesNotContain("gen_ai.tool.call.result", exportedText);
-            Assert.DoesNotContain("Lubricant follow-up pending", exportedText);
-        }
+        Assert.Contains(ScriptedChatClient.Report, exportedText);
+        Assert.Contains("Prepare an 80-120 word evidence brief", exportedText);
+        Assert.Contains("gen_ai.tool.call.arguments", exportedText);
+        Assert.Contains("gen_ai.tool.call.result", exportedText);
+        Assert.Contains("retryable", exportedText);
+        Assert.Contains("Lubricant follow-up pending", exportedText);
+        Assert.Contains("gen_ai.input.messages", exportedText);
+        Assert.Contains("gen_ai.output.messages", exportedText);
+        var arguments = rejected.Select(span => span.GetTagItem("gen_ai.tool.call.arguments")?.ToString()).ToArray();
+        Assert.NotNull(arguments[0]);
+        Assert.All(arguments, value => Assert.Equal(arguments[0], value));
     }
 
     [Theory]
