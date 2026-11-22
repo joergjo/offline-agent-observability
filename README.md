@@ -62,6 +62,69 @@ TO DO
 
 To DO
 
+### Upload closed trace backups
+
+Use `upload-traces.sh` with Bash, `jq`, Azure CLI, and `shasum`
+installed, or `upload-traces.ps1` with PowerShell 7.4+, `jq`, and Azure CLI.
+PowerShell 7.4's byte-preserving native output redirection and `jq --binary`
+keep staged files UTF-8 without a BOM and LF-terminated on Windows as well.
+Both versions produce the same staged bytes and content-derived filenames.
+The Azure SMB file share must already exist. Supply a short-lived
+share SAS token through `AZURE_STORAGE_SAS_TOKEN`, with read, create, write,
+and delete permissions for checking, uploading, and renaming files. Do not
+put the token in source control or enable shell tracing or debug logging;
+Azure CLI receives it in command arguments, which can be visible
+to local process inspection. These calls use SAS authentication; `az rest`
+explicitly disables automatic Microsoft Entra authorization.
+
+```bash
+# Set AZURE_STORAGE_SAS_TOKEN securely before running.
+bash upload-traces.sh <storage-account> replay site-01 \
+    ./file-exporter/traces-demo-agent-*-size.jsonl
+```
+
+```powershell
+# Set $env:AZURE_STORAGE_SAS_TOKEN securely before running.
+./upload-traces.ps1 -StorageAccount <storage-account> -Share replay `
+    -SourceId site-01 -Backup './file-exporter/traces-demo-agent-*-size.jsonl'
+```
+
+The scripts accept only size-rotated `traces-*-size.jsonl` backups, not the
+actively written `traces-demo-agent.jsonl`. It validates one JSON object per
+line, skips blank lines, and writes a private temporary staged copy with a
+newline after every record. Incomplete JSON or a record exceeding the Azure
+receiver's current default `max_log_size` of 1 MiB aborts that file's upload.
+This checks JSON syntax and object shape, not OTLP schema. `jq` reserializes
+the records; the original backup is never changed.
+
+`az storage file upload` uploads each staged file to
+`traces-<source-id>-<sha256>.jsonl.tmp` in the share root, with per-range
+MD5 validation enabled. Only after upload succeeds does the script publish it
+using `az rest` and the Azure Files [Rename File REST API](https://learn.microsoft.com/rest/api/storageservices/rename-file).
+The rename pins Storage service version `2026-10-06` in both `x-ms-version`
+and the SAS request's `api-version` query parameter; it does not change the
+SAS token's signed `sv` value. Microsoft's
+[versioning reference](https://learn.microsoft.com/rest/api/storageservices/versioning-for-the-azure-storage-services)
+lists `2026-10-06` as the latest GA SDK default, deployed globally except
+for a small number of tenants in the two US EUAP regions. `2026-04-06`
+is the latest fully deployed version; newer versions have regional rollouts.
+The existence check and upload use their Azure CLI SDK-selected versions.
+The Azure collector watches `traces-*.jsonl`, so it cannot read the temporary
+upload. Content-derived names let reruns skip already published files; keep
+the source ID stable and the published files immutable. A rerun can repeat
+an interrupted temporary upload. Run only one uploader per source ID at a
+time, and do not remove published files while they are still needed for
+retry detection. After an uncertain rename outcome, inspect the share before
+retrying. A failure stops the script; earlier files may already be published.
+
+Schedule this command when connectivity is available. Retain local backups
+until transfer succeeds, and size the exporter's backup retention for the
+longest offline period. Rotation is size-based, so low-volume data can stay
+in the active file until more telemetry triggers rotation. This script does
+not finalize that file, change collector configuration, or guarantee
+exactly-once ingestion: the current Azure receiver keeps offsets only in
+memory and may replay published files after a restart.
+
 ## Adopting the Solution Accelerator
 
 TO DO
