@@ -15,7 +15,7 @@ exporters:
     path: /file-exporter/traces-demo-agent.jsonl
     format: json
     rotation:
-      max_megabytes: 10
+      max_megabytes: 1
       max_backups: 100
 
 service:
