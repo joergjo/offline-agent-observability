@@ -1,0 +1,24 @@
+services:
+
+  collector-local:
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    command: [ "--config=/conf/collector-config.yaml" ]
+    ports:
+      - "4317:4317"
+    volumes:
+      - ./config/collector.yaml:/conf/collector-config.yaml:ro
+      - ./file-exporter:/file-exporter:rwz
+    restart: unless-stopped
+
+  collector-cloud:
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    command: [ "--config=/conf/collector-config.yaml" ]
+    volumes:
+      - ./config/collector.intake.yaml:/conf/collector-config.yaml:ro
+      - ./inbox:/inbox:rwz
+    environment:
+      - CLIENT_ID=${CLIENT_ID}
+      - CLIENT_SECRET=${CLIENT_SECRET}
+      - TENANT_ID=${TENANT_ID}
+      - TRACES_ENDPOINT=${TRACES_ENDPOINT}
+    restart: unless-stopped
