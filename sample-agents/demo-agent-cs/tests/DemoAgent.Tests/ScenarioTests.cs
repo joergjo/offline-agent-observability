@@ -14,6 +14,79 @@ namespace DemoAgent.Tests;
 
 public sealed class ScenarioTests
 {
+    [Fact]
+    public void CommandLineAcceptsRunCountsAndRejectsInvalidArguments()
+    {
+        Assert.Equal(new DemoOptions(false, 10), DemoOptions.Parse([]));
+        Assert.Equal(new DemoOptions(true, 10), DemoOptions.Parse(["--healthy"]));
+        Assert.Equal(new DemoOptions(true, 3), DemoOptions.Parse(["--healthy", "--runs", "3"]));
+        Assert.Equal(new DemoOptions(true, 1), DemoOptions.Parse(["--runs", "1", "--healthy"]));
+        string[][] invalid =
+        [
+            ["--runs"], ["--runs", "0"], ["--runs", "-1"], ["--runs", "abc"],
+            ["--runs", "2147483648"], ["--runs", "2", "--runs", "3"],
+            ["--healthy", "--healthy"], ["--unknown"]
+        ];
+        foreach (var args in invalid)
+        {
+            Assert.Throws<ArgumentException>(() => DemoOptions.Parse(args));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 3)]
+    [InlineData(false, 10)]
+    public async Task RepeatedRunsCompleteTheSameTrajectoryWithFreshState(bool healthy, int runs)
+    {
+        var spans = new ConcurrentBag<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == DemoTelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Add
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var client = new ScriptedChatClient();
+        await DemoScenario.RunRepeatedAsync(client, healthy, runs, TestContext.Current.CancellationToken);
+
+        var rounds = healthy ? 5 : 7;
+        Assert.Equal(runs * rounds, client.Calls);
+        for (var run = 0; run < runs; run++)
+        {
+            var firstRequest = client.Requests[run * rounds];
+            Assert.DoesNotContain(firstRequest, message => message.Role == ChatRole.Tool || message.Role == ChatRole.Assistant);
+        }
+        var roots = spans.Where(span => span.OperationName == "demo.mine_maintenance").ToArray();
+        Assert.Equal(runs, roots.Length);
+        Assert.Equal(runs, roots.Select(span => span.TraceId).Distinct().Count());
+        Assert.All(roots, span =>
+        {
+            Assert.Equal(healthy ? 4 : 6, span.GetTagItem("demo.tool.calls"));
+            Assert.Equal(healthy ? 1 : 3, span.GetTagItem("demo.archive.expired_attempts"));
+            Assert.Equal(healthy ? 1 : 21, span.GetTagItem("demo.archive.returned_records"));
+            Assert.NotEqual(ActivityStatusCode.Error, span.Status);
+        });
+    }
+
+    [Fact]
+    public async Task RepeatedRunsStopOnFailureOrCancellation()
+    {
+        using var failingClient = new ScriptedChatClient(invokeTools: false);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            DemoScenario.RunRepeatedAsync(failingClient, false, 3, TestContext.Current.CancellationToken));
+        Assert.Equal(1, failingClient.Calls);
+
+        using var client = new ScriptedChatClient();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            DemoScenario.RunRepeatedAsync(client, false, 3, cancellation.Token));
+        Assert.Equal(0, client.Calls);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            DemoScenario.RunRepeatedAsync(client, false, 0, TestContext.Current.CancellationToken));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

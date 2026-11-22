@@ -66,6 +66,10 @@ func (s *scenario) nextTool() (name, snapshot string) {
 }
 
 func (s *scenario) run(ctx context.Context, g *genkit.Genkit, model ai.Model) (brief string, err error) {
+	return s.runWithTools(ctx, g, model, s.registerTools(g))
+}
+
+func (s *scenario) runWithTools(ctx context.Context, g *genkit.Genkit, model ai.Model, tools map[string]ai.Tool) (brief string, err error) {
 	ctx, span := s.tracer.Start(ctx, "demo.mine_maintenance", trace.WithAttributes(
 		attribute.String("demo.variant", s.variant()),
 		attribute.String("gen_ai.agent.name", "MiningMaintenanceAgent-Go-"+s.variant()),
@@ -87,7 +91,6 @@ func (s *scenario) run(ctx context.Context, g *genkit.Genkit, model ai.Model) (b
 	}()
 	fmt.Println("Trace ID:", span.SpanContext().TraceID())
 
-	tools := s.registerTools(g)
 	messages := []*ai.Message{
 		ai.NewSystemMessage(ai.NewTextPart(instructions)),
 		ai.NewUserMessage(ai.NewTextPart(`Prepare an 80-120 word evidence brief for fictional PUMP-07's last completed shift.

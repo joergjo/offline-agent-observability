@@ -23,9 +23,12 @@ starting the server.
 ```sh
 ./demo-agent-go                         # intentionally flawed
 ./demo-agent-go --healthy               # healthy control
+./demo-agent-go --runs 3                # override the default of 10 runs
 ```
 
-Both variants request fictional PUMP-07's last completed shift:
+Both variants default to 10 sequential runs. `--runs <count>` accepts a positive
+integer. Every run starts with fresh conversation and tool state and requests
+fictional PUMP-07's last completed shift:
 
 | Variant | Expired reads | Snapshot refreshes | Total tool calls | Archive records |
 | --- | ---: | ---: | ---: | ---: |
@@ -38,7 +41,8 @@ adapter drops the asset and shift filters and sends three pumps' worth of
 records over seven shifts back to the model. These are flaws in the app,
 not behavior attributed to Gemma. The expired-snapshot result is a business
 outcome, not a span error. Both variants stop if the model fails to call the
-required tool or does not return a brief.
+required tool or does not return a brief. Each run has a ten-minute deadline;
+a failed run stops the batch, and Ctrl+C cancels the entire batch.
 
 The agent prints the trace ID and exports the scenario, Genkit model rounds
 and local tool spans under `example.demoagent.go`. Compare the `demo.*` counts

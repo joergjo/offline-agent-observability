@@ -29,23 +29,22 @@ const modelName = "gemma4:26b"
 
 func main() {
 	healthy := flag.Bool("healthy", false, "refresh immediately and honor archive filters")
+	runs := flag.Int("runs", 10, "number of sequential runs (positive integer)")
 	flag.Parse()
-	if flag.NArg() != 0 {
+	if flag.NArg() != 0 || *runs < 1 {
+		log.Print("expected no positional arguments and a positive --runs value")
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*healthy); err != nil {
+	if err := run(*healthy, *runs); err != nil {
 		log.Print(err)
 		os.Exit(1)
 	}
 }
 
-func run(healthy bool) (err error) {
+func run(healthy bool, runs int) (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
-
 	provider, err := newTraceProvider(ctx)
 	if err != nil {
 		return err
@@ -65,13 +64,24 @@ func run(healthy bool) (err error) {
 	model := local.DefineModel(g, ollama.ModelDefinition{Name: modelName, Type: "chat"}, &ai.ModelOptions{
 		Supports: &ai.ModelSupports{Tools: true, Multiturn: true, SystemRole: true},
 	})
-
 	s := scenario{healthy: healthy, tracer: provider.Tracer("demo-agent-go")}
-	brief, err := s.run(ctx, g, model)
-	if err != nil {
-		return fmt.Errorf("maintenance brief using local Ollama %s (pull it before disconnecting): %w", modelName, err)
+	tools := s.registerTools(g)
+	for index := range runs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		fmt.Printf("Run %d/%d\n", index+1, runs)
+		// Registered tools retain this scenario's address; reset its state in place.
+		s = scenario{healthy: healthy, tracer: s.tracer}
+		runCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+		brief, err := s.runWithTools(runCtx, g, model, tools)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("run %d/%d: maintenance brief using local Ollama %s (pull it before disconnecting): %w",
+				index+1, runs, modelName, err)
+		}
+		fmt.Println(brief)
 	}
-	fmt.Println(brief)
 	return nil
 }
 

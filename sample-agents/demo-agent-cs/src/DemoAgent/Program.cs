@@ -12,6 +12,7 @@ if (args is ["--help"] or ["-h"])
         Commands:
           (no arguments)                Run the flawed agent using Ollama and gemma4:26b
           --healthy                     Run the healthy control on the same fictional task
+          --runs <count>                Number of sequential runs (positive integer; default: 10)
           --help                        Show usage
 
         Before disconnecting: ollama pull gemma4:26b
@@ -24,7 +25,7 @@ if (args is ["--help"] or ["-h"])
           OTEL_EXPORTER_OTLP_PROTOCOL    grpc (default) or http/protobuf
           OTEL_EXPORTER_OTLP_HEADERS     Collector authentication, if required
 
-        Point OTLP at a local/site collector. Ctrl+C cancels; demo timeout is 10 minutes.
+        Point OTLP at a local/site collector. Ctrl+C cancels; each run times out after 10 minutes.
         WARNING: the default variant intentionally wastes local inference time, tokens and compute.
         Telemetry always includes prompts, responses and tool payloads. Use only synthetic inputs.
         Synthetic read-only data only; not a validated predictor or operational guidance.
@@ -32,12 +33,17 @@ if (args is ["--help"] or ["-h"])
     return 0;
 }
 
-if (args is not ([] or ["--healthy"]))
+DemoOptions options;
+try
 {
-    Console.Error.WriteLine("Unknown arguments. Use --help for usage.");
+    options = DemoOptions.Parse(args);
+}
+catch (ArgumentException exception)
+{
+    Console.Error.WriteLine($"{exception.Message} Use --help for usage.");
     return 2;
 }
-var healthy = args is ["--healthy"];
+var healthy = options.Healthy;
 
 using var sdk = OpenTelemetrySdk.Create(builder => builder
     .ConfigureResource(resource => resource.AddService(DemoTelemetry.ServiceName, serviceVersion: DemoTelemetry.ServiceVersion))
@@ -48,7 +54,7 @@ using var sdk = OpenTelemetrySdk.Create(builder => builder
             .AddOtlpExporter()));
 
 using var diagnostics = new ExporterDiagnostics();
-using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+using var cancellation = new CancellationTokenSource();
 ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
 {
     eventArgs.Cancel = true;
@@ -67,12 +73,10 @@ try
     Console.WriteLine($"Local Ollama model: {OllamaModel.Name}");
     Console.WriteLine($"Synthetic evidence brief: {(healthy ? "healthy control" : "flawed recovery and archive overfetch")}.");
     Console.WriteLine("Synthetic-content trace capture: ENABLED.");
-    var tools = new DemoTools(healthy);
-    var agent = DemoScenario.CreateAgent(client, tools, OllamaModel.CreateChatOptions());
-    await DemoScenario.RunAsync(agent, tools, cancellation.Token);
+    await DemoScenario.RunRepeatedAsync(client, healthy, options.Runs, cancellation.Token, OllamaModel.CreateChatOptions());
     return 0;
 }
-catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+catch (OperationCanceledException)
 {
     Console.Error.WriteLine("Demo cancelled or exceeded its time limit.");
     return 130;

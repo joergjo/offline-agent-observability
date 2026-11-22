@@ -98,10 +98,14 @@ dotnet run --project src/DemoAgent -c Release --no-build --no-restore
 
 # Healthy recovery and correctly scoped query
 dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --healthy
+
+# Override the default of 10 runs
+dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --runs 3
 ```
 
-Both use a fresh conversation, an expired cached snapshot and identical fictional
-data. They request PUMP-07's last completed shift, recover a current archive
+Both variants default to 10 sequential runs; `--runs <count>` accepts a positive
+integer. Each run uses a fresh conversation and tool state, an expired cached
+snapshot and identical fictional data. They request PUMP-07's last completed shift, recover a current archive
 snapshot, read history and obtain a compact sensor summary before writing a brief.
 The recovery policy exposes one tool per model round and appends a directive
 for that round. Ollama cannot force a named tool, so the app verifies that the
@@ -152,10 +156,11 @@ synthetic messages and local spans include `gen_ai.tool.call.arguments` and
 controlled telemetry storage. Enabling capture does not grant the cloud analyzer
 permission to read protected content.
 
-The intentional inefficiency remains bounded: one conversation, at most eight
+Each run's intentional inefficiency remains bounded: one conversation, at most eight
 function-invocation iterations, at most 12 executed tool calls, 384 output tokens
 per collection request, 256 for the text-only completion, a ten-minute deadline
-and Ctrl+C cancellation. Missing required tool evidence or hitting a limit is
+and Ctrl+C cancellation of the entire batch. A failed run stops the batch.
+Missing required tool evidence or hitting a limit is
 an error, not a successful maintenance brief.
 These are guardrails, not a token budget or an operational safety system.
 

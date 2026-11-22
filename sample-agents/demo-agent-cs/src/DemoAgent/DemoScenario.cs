@@ -131,6 +131,29 @@ public static class DemoScenario
         }
     }
 
+    /// <summary>Repeats the existing workflow with fresh state and a deadline for each run.</summary>
+    /// <param name="client">The shared provider chat client.</param>
+    /// <param name="healthy">Whether to use the healthy control.</param>
+    /// <param name="runs">The positive number of sequential runs.</param>
+    /// <param name="cancellationToken">Cancellation for the entire batch.</param>
+    /// <param name="providerOptions">Optional provider settings for each agent.</param>
+    /// <returns>A task completing when all runs succeed.</returns>
+    public static async Task RunRepeatedAsync(
+        IChatClient client, bool healthy, int runs, CancellationToken cancellationToken, ChatOptions? providerOptions = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(runs, 1);
+        for (var run = 0; run < runs; run++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(TimeSpan.FromMinutes(10));
+            Console.WriteLine($"Run {run + 1}/{runs}");
+            var tools = new DemoTools(healthy);
+            var agent = CreateAgent(client, tools, providerOptions);
+            await RunAsync(agent, tools, deadline.Token);
+        }
+    }
+
     public static async Task RunAsync(AIAgent agent, DemoTools tools, CancellationToken cancellationToken)
     {
         using var activity = DemoTelemetry.Source.StartActivity("demo.mine_maintenance");

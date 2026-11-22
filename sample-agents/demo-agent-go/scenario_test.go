@@ -2,7 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -14,6 +19,122 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
+
+func TestRunBatch(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		healthy bool
+		runs    int
+		failRun int
+	}{
+		{"single-flawed", false, 1, 0},
+		{"repeated-healthy", true, 3, 0},
+		{"ten-flawed", false, 10, 0},
+		{"stop-on-second-run-failure", false, 3, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				w.Header().Set("Content-Type", "application/x-protobuf")
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer collector.Close()
+			t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http/protobuf")
+			t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", collector.URL+"/v1/traces")
+			t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "")
+			t.Setenv("OTEL_EXPORTER_OTLP_TRACES_HEADERS", "")
+			t.Setenv("OLLAMA_API_KEY", "")
+			t.Setenv("GENKIT_ENV", "prod")
+			originalTransport := http.DefaultTransport
+			t.Cleanup(func() {
+				http.DefaultTransport = originalTransport
+				tracing.SetInstrumentation(&tracing.OTelInstrumentation{})
+			})
+			tools := []string{historyTool, historyTool, historyTool, snapshotTool, historyTool, sensorTool, ""}
+			expired := 3
+			if tt.healthy {
+				tools = []string{historyTool, snapshotTool, historyTool, sensorTool, ""}
+				expired = 1
+			}
+			calls := 0
+			failure := errors.New("scripted model failure")
+			http.DefaultTransport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Host != "127.0.0.1:11434" {
+					return originalTransport.RoundTrip(req)
+				}
+				round := calls % len(tools)
+				run := calls/len(tools) + 1
+				calls++
+				if run == tt.failRun {
+					return nil, failure
+				}
+				var request struct {
+					Messages []struct{ Role, Content string }
+					Tools    []struct{ Function struct{ Name string } }
+				}
+				if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
+					return nil, err
+				}
+				if round == 0 && len(request.Messages) != 3 {
+					t.Errorf("run %d reused conversation: %v", run, request.Messages)
+				}
+				name := tools[round]
+				message := map[string]any{"role": "assistant", "content": "Synthetic evidence brief."}
+				if name != "" {
+					if len(request.Tools) != 1 || request.Tools[0].Function.Name != name {
+						t.Errorf("run %d round %d: unexpected tools %v", run, round, request.Tools)
+					}
+					args := map[string]any{}
+					if name != snapshotTool {
+						args["assetId"], args["shiftCount"] = assetID, 1
+					}
+					if name == historyTool {
+						args["snapshotId"] = currentSnapshot
+						if round < expired {
+							args["snapshotId"] = expiredSnapshot
+						}
+					}
+					message["content"] = ""
+					message["tool_calls"] = []any{map[string]any{
+						"function": map[string]any{"name": name, "arguments": args},
+					}}
+				} else if len(request.Tools) != 0 {
+					t.Errorf("final round exposed tools: %v", request.Tools)
+				}
+				body, err := json.Marshal(map[string]any{
+					"model": modelName, "message": message, "done": true, "done_reason": "stop",
+					"prompt_eval_count": 100, "eval_count": 20,
+				})
+				if err != nil {
+					return nil, err
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
+					Body: io.NopCloser(strings.NewReader(string(body))), Request: req,
+				}, nil
+			})
+			err := run(tt.healthy, tt.runs)
+			wantCalls := tt.runs * len(tools)
+			if tt.failRun != 0 {
+				wantCalls = (tt.failRun-1)*len(tools) + 1
+				if !errors.Is(err, failure) {
+					t.Fatalf("run error = %v, want scripted failure", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if calls != wantCalls {
+				t.Fatalf("model calls = %d, want %d", calls, wantCalls)
+			}
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
 
 func TestScenario(t *testing.T) {
 	tests := []struct {
