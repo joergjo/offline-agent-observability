@@ -8,6 +8,7 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "upload-traces.sh"
+DELEGATION_SAS = "sv=2026-10-06&sp=rw&sr=s&spr=https&skoid=test-issuer&sks=f&sig=test"
 MOCK_TOOL = """#!/usr/bin/env python3
 import json
 import os
@@ -21,7 +22,21 @@ args = sys.argv[1:]
 with open(os.environ["MOCK_CALLS"], "a") as calls:
     calls.write(json.dumps([tool, args]) + "\\n")
 assert tool == "az"
-if args[:2] == ["storage", "file"]:
+if args[:3] == ["storage", "share", "generate-sas"]:
+    assert args[args.index("--permissions") + 1] == "rw"
+    assert "--https-only" in args
+    assert args[args.index("--auth-mode") + 1] == "login"
+    assert "--as-user" in args
+    assert "--backup-intent" in args
+    assert "--user-delegation-oid" not in args
+    assert not os.environ.get("AZURE_STORAGE_SAS_TOKEN")
+    assert not os.environ.get("AZURE_STORAGE_KEY")
+    assert not os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
+    assert "--start" not in args
+    if os.environ.get("FAIL_SAS"):
+        sys.exit(1)
+    print(os.environ.get("SAS_RESULT", "__DELEGATION_SAS__"))
+elif args[:2] == ["storage", "file"]:
     assert "--sas-token" in args
     assert args[args.index("--auth-mode") + 1] == "key"
     account = args[args.index("--account-name") + 1]
@@ -48,7 +63,7 @@ else:
     assert "--skip-authorization-header" in args
     request_url = args[args.index("--url") + 1]
     assert "api-version=2026-10-06" in request_url
-    assert "sv=2022-11-02" in request_url
+    assert "skoid=test-issuer" in request_url
     assert "x-ms-version=2026-10-06" in args
     assert "x-ms-file-rename-replace-if-exists=false" in args
     url = request_url.split("?")[0]
@@ -60,7 +75,7 @@ else:
         sys.exit(22)
     state[url] = state.pop(source)
     state_path.write_text(json.dumps(state))
-"""
+""".replace("__DELEGATION_SAS__", DELEGATION_SAS)
 
 
 class UploadTracesTests(unittest.TestCase):
@@ -77,7 +92,7 @@ class UploadTracesTests(unittest.TestCase):
             os.environ,
             PATH=f"{tools}{os.pathsep}{os.environ['PATH']}",
             TMPDIR=str(self.root),
-            AZURE_STORAGE_SAS_TOKEN="?sv=2022-11-02&sp=rcwd&sig=test",
+            AZURE_STORAGE_SAS_TOKEN=f"?{DELEGATION_SAS}",
             MOCK_STATE=str(self.root / "state.json"),
             MOCK_CALLS=str(self.root / "calls.jsonl"),
         )
@@ -200,6 +215,91 @@ class PowerShellUploadTracesTests(UploadTracesTests):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.state()), 1)
+
+
+class CreateUploadSasTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        tool = self.root / "az"
+        tool.write_text(MOCK_TOOL)
+        tool.chmod(0o755)
+        self.env = dict(
+            os.environ,
+            PATH=f"{self.root}{os.pathsep}{os.environ['PATH']}",
+            AZURE_STORAGE_SAS_TOKEN="existing-token-must-not-be-used-to-sign",
+            AZURE_STORAGE_KEY="existing-key-must-not-be-used-to-sign",
+            AZURE_STORAGE_CONNECTION_STRING="existing-connection-must-not-be-used-to-sign",
+            MOCK_STATE=str(self.root / "state.json"),
+            MOCK_CALLS=str(self.root / "calls.jsonl"),
+        )
+
+    def run_helper(self, *arguments, **environment):
+        return subprocess.run(
+            ["bash", str(SCRIPT.parent / "create-upload-sas.sh"),
+             "testaccount", "replay", *arguments],
+            env=dict(self.env, **environment), text=True, capture_output=True,
+        )
+
+    def test_default_expiry_and_minimum_permissions(self):
+        from datetime import datetime, timezone
+
+        before = datetime.now(timezone.utc).timestamp()
+        result = self.run_helper()
+        after = datetime.now(timezone.utc).timestamp()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, f"{DELEGATION_SAS}\n")
+        calls = [json.loads(line) for line in Path(self.env["MOCK_CALLS"]).read_text().splitlines()]
+        self.assertEqual(len(calls), 1)
+        arguments = calls[0][1]
+        expiry = datetime.strptime(arguments[arguments.index("--expiry") + 1],
+                                   "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+        self.assertGreaterEqual(expiry, before + 3600 - 1)
+        self.assertLessEqual(expiry, after + 3600)
+
+    def test_custom_validity(self):
+        from datetime import datetime, timezone
+
+        before = datetime.now(timezone.utc).timestamp()
+        result = self.run_helper("15")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = json.loads(Path(self.env["MOCK_CALLS"]).read_text())[1]
+        expiry = datetime.strptime(arguments[arguments.index("--expiry") + 1],
+                                   "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+        self.assertGreaterEqual(expiry, before + 900 - 1)
+        self.assertLessEqual(expiry, datetime.now(timezone.utc).timestamp() + 900)
+
+    def test_invalid_validity_never_generates_token(self):
+        for minutes in ("0", "-1", "1.5", "not-a-number", "10081", "999999999999999"):
+            with self.subTest(minutes=minutes):
+                result = self.run_helper(minutes)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse(Path(self.env["MOCK_CALLS"]).exists())
+
+    def test_generation_failure_has_no_token_output(self):
+        result = self.run_helper(FAIL_SAS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("SAS generation failed", result.stderr)
+
+    def test_rejects_unexpected_scope_permissions_and_protocol(self):
+        for token in ("", DELEGATION_SAS.replace("sp=rw", "sp=rwd"),
+                      DELEGATION_SAS.replace("sr=s", "sr=f"),
+                      DELEGATION_SAS.replace("spr=https", "spr=http")):
+            with self.subTest(token=token):
+                result = self.run_helper(SAS_RESULT=token)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+
+    def test_rejects_account_key_signed_or_user_bound_sas(self):
+        for token in ("sp=rw&sr=s&spr=https&sig=test",
+                      f"{DELEGATION_SAS}&sduoid=test-uploader"):
+            with self.subTest(token=token):
+                result = self.run_helper(SAS_RESULT=token)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

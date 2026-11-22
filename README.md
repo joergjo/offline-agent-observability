@@ -70,12 +70,59 @@ PowerShell 7.4's byte-preserving native output redirection and `jq --binary`
 keep staged files UTF-8 without a BOM and LF-terminated on Windows as well.
 Both versions produce the same staged bytes and content-derived filenames.
 The Azure SMB file share must already exist. Supply a short-lived
-share SAS token through `AZURE_STORAGE_SAS_TOKEN`, with read, create, write,
-and delete permissions for checking, uploading, and renaming files. Do not
+share SAS token through `AZURE_STORAGE_SAS_TOKEN`, with only read and write
+permissions (`rw`). Read permits existence checks; write also permits creating
+files, uploading ranges, and renaming. Separate create, delete, and list
+permissions are unnecessary. See Microsoft's
+[share permission definitions](https://learn.microsoft.com/rest/api/storageservices/create-service-sas#permissions-for-a-share)
+and [operation permission table](https://learn.microsoft.com/rest/api/storageservices/create-account-sas#file-service).
+Do not
 put the token in source control or enable shell tracing or debug logging;
 Azure CLI receives it in command arguments, which can be visible
 to local process inspection. These calls use SAS authentication; `az rest`
 explicitly disables automatic Microsoft Entra authorization.
+
+Generate a token using `create-upload-sas.sh`. It defaults to 60 minutes of
+validity, permits HTTPS only, and scopes access to the specified existing
+share, not the whole storage account. The optional third argument sets the
+validity in minutes (at most seven days, the user-delegation key limit).
+It prints only the token to stdout, suitable for command
+substitution:
+
+```bash
+AZURE_STORAGE_SAS_TOKEN=$(bash create-upload-sas.sh <storage-account> replay 60) || exit
+export AZURE_STORAGE_SAS_TOKEN
+```
+
+Run the helper on the **issuer** machine, using Azure CLI with
+`az storage share generate-sas --as-user` support (currently preview) and `jq`.
+Sign in using `az login` with a user, service principal, or managed identity.
+The helper uses `--auth-mode login --as-user --backup-intent` to request a
+[File service user-delegation key](https://learn.microsoft.com/rest/api/storageservices/get-user-delegation-key-file);
+it does not retrieve storage account keys. Inherited `AZURE_STORAGE_KEY`,
+`AZURE_STORAGE_CONNECTION_STRING`, and `AZURE_STORAGE_SAS_TOKEN` credentials
+are cleared for the issuance command.
+
+The issuer needs **Storage File Delegator** at storage-account scope (or
+higher) to obtain the delegation key, plus file data-access permissions for
+the replay share. **Storage File Data Privileged Contributor** is a built-in
+option for data access, but grants more than the uploader's `rw`; use a
+custom role if the issuer also needs least-privilege read/write access with
+the required backup-semantics data actions. A delegated SAS cannot exceed
+the issuer's permissions.
+
+Transfer the generated token securely to the separate **uploader** machine
+and set `AZURE_STORAGE_SAS_TOKEN` there. Neither upload script requires
+`az login`, an Entra account, or an account key. The token is deliberately
+not user-bound: a user-bound SAS would require the uploader to present an
+Entra bearer token as well. If the storage account enforces user-bound SAS
+tokens, this anonymous-uploader scenario is not supported.
+
+The helper does not create the share, save credentials, or change the active
+Azure subscription. The token grants read/write access to all files in the
+share, so use a dedicated replay share and keep validity short. Do not print
+the captured variable or enable shell tracing, CLI debug logging, or a
+terminal transcript while generating or using credentials.
 
 ```bash
 # Set AZURE_STORAGE_SAS_TOKEN securely before running.
