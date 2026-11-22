@@ -4,16 +4,19 @@
 ## Microsoft Agent Framework with C# 
 
 The C# sample in [`sample-agents/demo-agent-cs`](sample-agents/demo-agent-cs) is a .NET 10 console demonstration of Microsoft Agent
-Framework, **Foundry Local**, and OpenTelemetry trace export over OTLP. It
+Framework, **Ollama with Gemma 4**, and OpenTelemetry trace export over OTLP. It
 simulates maintenance triage for a dewatering pump at an Internet-disconnected
 mine. Inference, tools, data and the telemetry collector stay on the site.
 There is no Azure-hosted agent, cloud inference endpoint, Azure login or API key.
 
 The integration follows the
-[Foundry Local Agent Framework sample](https://github.com/microsoft-foundry/Foundry-Local-Lab/blob/main/csharp/SingleAgent.cs):
-the Foundry Local SDK loads a model and exposes a loopback-only OpenAI-compatible
-endpoint; the OpenAI chat adapter supplies `IChatClient` to Agent Framework.
+[Agent Framework Ollama provider](https://learn.microsoft.com/agent-framework/integrations/by-component/model-providers/ollama):
+OllamaSharp supplies `IChatClient` through Ollama's native API at
+`http://127.0.0.1:11434`, using the same `gemma4:26b` model as the Go sample.
 Agent Framework runs the function-calling loop and executes the C# tools locally.
+Provider-specific options are isolated in `OllamaModel.cs`; `DemoScenario`
+accepts an `IChatClient` and optional provider options so Foundry Local support
+can be added again without coupling the scenario or tools to its model lifecycle.
 
 **This agent is intentionally inefficient, not production guidance.** All data is
 synthetic and generated in-process: there are no real historian, archive or
@@ -25,61 +28,29 @@ The demo has two variants of the **same one-shift evidence task**: a flawed
 recovery policy and archive adapter (default), and a healthy control (`--healthy`).
 The flaws live in C# orchestration, not instructions asking the model to waste
 work. Tool calls and inference are real; no spans, token counts or final answers
-are fabricated. The context is bounded for Qwen3.5-9B on an 18 GB M3 Pro. Both variants have
-completed real local inference and OTLP export on that machine with the
-preparation repair below; this does not establish Foundry Insights detection.
-The native macOS warnings remain unresolved; see the native-library section.
+are fabricated. Each request uses a 4,096-token context with thinking disabled.
+Allow enough RAM and disk for the 26B model. Local inference or OTLP export
+does not establish Foundry Insights detection.
 
 ### Prepare Before Disconnecting
 
 ```bash
+ollama pull gemma4:26b
 cd sample-agents/demo-agent-cs
 dotnet restore offline-agent-telemetry.slnx
-export FOUNDRY_LOCAL_MODEL=qwen3.5-9b
-dotnet run --project src/DemoAgent -- --prepare
 dotnet build src/DemoAgent -c Release
 ```
 
-`--prepare` explicitly downloads an uncached model, loads it once to check the
-runtime, and unloads it. It does not by itself prove successful tool calling.
-Downloads may be several GB. Review the selected model's
-license before preparation. Use a **tool-calling-capable** model; a model that
-only generates text cannot reliably drive this demo. The default is
-`qwen3.5-9b`; other aliases depend on the catalog, hardware and SDK version.
-Unset or update any older `FOUNDRY_LOCAL_MODEL=phi-4-mini` environment override.
-The app sends `chat_template_kwargs.enable_thinking=false` on every model
-request, including tool continuations. Qwen3.5 otherwise generates reasoning
-before tool calls or a final answer, potentially exhausting the output budget.
-Use a model supporting function calls and explicit tool selection. The flawed
-variant returns 21 short archive records, only one of which is relevant; it does
-not paste previous reports or run multiple rewrite stages.
-
-### Qwen3.5 package preparation
-
-The tested `qwen3.5-9b-generic-gpu:4` package omits GenAI's tool/reasoning
-boundary IDs, despite including their tokens in `tokenizer.json`. Its runtime
-end-of-sequence list also omits the chat-end token named in `tokenizer_config.json`.
-Without those fields, structured tool calls fail with a missing-marker error
-or generation fails to stop at the end of an assistant turn.
-
-For Qwen3.5, `--prepare` restores only missing boundary IDs and adds the
-tokenizer's chat-end ID to the existing stop-token list in `genai_config.json`.
-IDs are read from the downloaded tokenizer, not hardcoded. Existing conflicting
-boundary IDs are rejected, not overwritten. Other configuration is preserved.
-The original is retained as `genai_config.demoagent.original.json` beside the
-config, and replacement uses a temporary file. No model weights or native
-binaries are changed. This modifies the selected cache, including a shared
-cache if `FOUNDRY_LOCAL_CACHE` is set; use an app-specific copy if that is undesirable.
-Already-correct metadata is left untouched. A normal run never repairs files:
-it tells you to rerun `--prepare` if metadata is missing.
-
-The SDK uses its application-specific cache under `~/.DemoAgent` by default.
-Set `FOUNDRY_LOCAL_CACHE` to reuse an existing compatible model cache; use the
-same setting during preparation and the offline run. On Windows, prepare any
-required hardware execution providers on the target machine before isolation.
-Cache the SDK/runtime dependencies and collector/dashboard image as well as the
-model before disconnecting. For another target architecture, restore/publish
-for that platform and prepare its compatible model variant separately.
+Install an Ollama version supporting Gemma 4 and review the model license.
+Keep Ollama running on the disconnected machine (`ollama serve` if needed).
+Set `OLLAMA_NO_CLOUD=1` when starting the server for offline-only operation.
+Model downloading is handled by `ollama pull`, not by the app; there is no
+`--prepare` command or model-cache repair. The previous `FOUNDRY_LOCAL_MODEL`
+and `FOUNDRY_LOCAL_CACHE` settings no longer apply.
+Cache .NET dependencies and collector/dashboard images before disconnecting.
+The app sends `think: false`, `num_ctx: 4096` and `temperature: 0` on each request,
+including tool continuations. The flawed variant returns 21 short archive
+records, only one of which is relevant.
 
 Point OTLP at a **local or site-network** collector, not a cloud endpoint:
 
@@ -89,12 +60,11 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 dotnet run --project src/DemoAgent -c Release --no-build --no-restore
 ```
 
-The normal run **never calls the model download API**. A missing cached model
-is a visible error telling you to prepare while online. The native runtime is
-managed by the app and disposed on exit. No separately running Foundry CLI
-service is needed. Use site egress policy to enforce complete network isolation,
-including any behavior of native dependencies; this sample is not a network
-sandbox.
+The normal run **never calls the model download API**. A missing model or
+unreachable Ollama server is a visible error, not an automatic download.
+Ollama owns model loading and caching; the app does not start or stop the server.
+Use site egress policy to enforce complete network isolation; this sample is
+not a network sandbox.
 
 For HTTP/protobuf collectors instead:
 
@@ -133,11 +103,13 @@ dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --healt
 Both use a fresh conversation, an expired cached snapshot and identical fictional
 data. They request PUMP-07's last completed shift, recover a current archive
 snapshot, read history and obtain a compact sensor summary before writing a brief.
-The recovery policy selects one available tool per model round and switches to
-text-only completion once evidence is collected. The default policy mistakenly
-forces additional archive reads before allowing refresh, despite the explicit
-nonretryable result. This demonstrates a broken agent policy, not an assertion
-that Qwen independently chooses to retry.
+The recovery policy exposes one tool per model round and appends a directive
+for that round. Ollama cannot force a named tool, so the app verifies that the
+model requests exactly the selected tool (and archive snapshot) before execution.
+It switches to text-only completion once evidence is collected. The default
+policy mistakenly requests additional archive reads before allowing refresh,
+despite the explicit nonretryable result. This demonstrates a broken agent
+policy, not an assertion that Gemma independently chooses to retry.
 
 ## What to demonstrate
 
@@ -165,8 +137,8 @@ chat-client instrumentation **when the model server returns usage information**.
 These are real provider counts, not character-based token estimates. If a
 runtime/model does not report usage, those attributes may be absent.
 `demo.*characters` attributes are explicitly character counts, not tokens.
-Model span durations include actual local inference work. Compare steady-state
-scenario/model spans, not `foundry_local.startup`, which includes model loading.
+Model span durations include actual local inference work. Warm Ollama's model
+before comparing steady-state runs: a cold request can include model loading.
 
 Traces include the root scenario, Agent Framework agent invocation, each model
 request, local tool work and outgoing loopback HTTP calls. The root and local

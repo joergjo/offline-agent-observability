@@ -1,12 +1,10 @@
 using System.Collections.Concurrent;
-using System.ClientModel;
-using System.ClientModel.Primitives;
 using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
-using OpenAI;
+using OllamaSharp;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Resources;
@@ -16,33 +14,52 @@ namespace DemoAgent.Tests;
 
 public sealed class ScenarioTests
 {
-    [Fact]
-    public async Task FoundryRequestsDisableThinkingAndSelectRecoveryToolsIncludingContinuations()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OllamaRequestsDisableThinkingAndSelectRecoveryToolsIncludingContinuations(bool healthy)
     {
-        using var handler = new CaptureFoundryHandler();
-        using var httpClient = new HttpClient(handler);
-        using var client = new OpenAIClient(new ApiKeyCredential("foundry-local"), new OpenAIClientOptions
+        var spans = new ConcurrentBag<Activity>();
+        using var listener = new ActivityListener
         {
-            Endpoint = new Uri("http://127.0.0.1:1234/v1"),
-            Transport = new HttpClientPipelineTransport(httpClient),
-            RetryPolicy = new ClientRetryPolicy(0)
-        }).GetChatClient("qwen3.5-9b").AsIChatClient();
-        var tools = new DemoTools();
-        await DemoScenario.RunAsync(DemoScenario.CreateAgent(client, tools), tools, TestContext.Current.CancellationToken);
+            ShouldListenTo = source => source.Name == DemoTelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Add
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var handler = new CaptureOllamaHandler();
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://127.0.0.1:11434")
+        };
+        using var client = new OllamaApiClient(httpClient, OllamaModel.Name);
+        var tools = new DemoTools(healthy);
+        await DemoScenario.RunAsync(DemoScenario.CreateAgent(client, tools, OllamaModel.CreateChatOptions()), tools,
+            TestContext.Current.CancellationToken);
 
-        Assert.Equal(6, tools.Calls);
-        Assert.Equal(7, handler.Requests.Count);
+        Assert.Equal(healthy ? 4 : 6, tools.Calls);
+        Assert.Equal(healthy ? 5 : 7, handler.Requests.Count);
+        Assert.Contains(spans, span => span.GetTagItem("gen_ai.usage.input_tokens")?.ToString() == "100");
+        Assert.Contains(spans, span => span.GetTagItem("gen_ai.usage.output_tokens")?.ToString() == "20");
         Assert.Equal(
-            ["read_maintenance_history", "read_maintenance_history", "read_maintenance_history",
+            healthy
+                ? ["read_maintenance_history", "get_current_snapshot", "read_maintenance_history", "read_sensor_summary"]
+                : ["read_maintenance_history", "read_maintenance_history", "read_maintenance_history",
                 "get_current_snapshot", "read_maintenance_history", "read_sensor_summary"],
             handler.ToolNames);
         for (var index = 0; index < handler.Requests.Count; index++)
         {
             using var json = JsonDocument.Parse(handler.Requests[index]);
             var root = json.RootElement;
-            Assert.Equal("qwen3.5-9b", root.GetProperty("model").GetString());
-            Assert.False(root.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
-            Assert.Equal(index == 6 ? 256 : 384, root.GetProperty("max_completion_tokens").GetInt32());
+            Assert.Equal("gemma4:26b", root.GetProperty("model").GetString());
+            Assert.False(root.GetProperty("think").GetBoolean());
+            Assert.False(root.GetProperty("stream").GetBoolean());
+            Assert.False(root.TryGetProperty("tool_choice", out _));
+            Assert.False(root.TryGetProperty("chat_template_kwargs", out _));
+            var options = root.GetProperty("options");
+            Assert.Equal(index == handler.Requests.Count - 1 ? 256 : 384, options.GetProperty("num_predict").GetInt32());
+            Assert.Equal(4096, options.GetProperty("num_ctx").GetInt32());
+            Assert.Equal(0, options.GetProperty("temperature").GetDouble());
             if (index > 0)
             {
                 Assert.Contains(root.GetProperty("messages").EnumerateArray(),
@@ -93,7 +110,7 @@ public sealed class ScenarioTests
         Assert.Equal(healthy ? 2 : 4, client.SnapshotIds.Count);
         Assert.All(client.SnapshotIds.SkipLast(1), id => Assert.Equal(DemoTools.ExpiredSnapshot, id));
         Assert.NotEqual(DemoTools.ExpiredSnapshot, client.SnapshotIds.Last());
-        Assert.All(client.Requests, messages => Assert.Single(messages, message => message.Role == ChatRole.User));
+        Assert.All(client.Requests, messages => Assert.Equal(2, messages.Count(message => message.Role == ChatRole.User)));
         Assert.Equal(ChatToolMode.None, client.ToolModes.Last());
         Assert.Equal(256, client.OutputLimits.Last());
         Assert.All(client.OutputLimits.SkipLast(1), limit => Assert.Equal(384, limit));
@@ -196,6 +213,31 @@ public sealed class ScenarioTests
         Assert.Equal(0, tools.Calls);
     }
 
+    [Theory]
+    [InlineData("wrong-tool")]
+    [InlineData("wrong-snapshot")]
+    [InlineData("multiple-tools")]
+    public async Task InvalidModelToolRequestsAreRejectedBeforeExecution(string failure)
+    {
+        using var client = new ScriptedChatClient(failure: failure);
+        var tools = new DemoTools();
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            DemoScenario.RunAsync(DemoScenario.CreateAgent(client, tools), tools, TestContext.Current.CancellationToken));
+        Assert.Contains("exactly one read_maintenance_history", exception.Message);
+        Assert.Equal(0, tools.Calls);
+    }
+
+    [Fact]
+    public async Task TruncatedBriefDoesNotProduceASuccessfulDemo()
+    {
+        using var client = new ScriptedChatClient(failure: "truncated-brief");
+        var tools = new DemoTools();
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            DemoScenario.RunAsync(DemoScenario.CreateAgent(client, tools), tools, TestContext.Current.CancellationToken));
+        Assert.Contains("completed text brief", exception.Message);
+        Assert.Equal(6, tools.Calls);
+    }
+
     private static string FindSnapshot(IEnumerable<string> results)
     {
         var snapshot = DemoTools.ExpiredSnapshot;
@@ -206,6 +248,18 @@ public sealed class ScenarioTests
                 ? JsonDocument.Parse(json.RootElement.GetString()!)
                 : null;
             var root = unwrapped?.RootElement ?? json.RootElement;
+            if (root.TryGetProperty("Result", out var wrappedResult))
+            {
+                using var resultJson = wrappedResult.ValueKind == JsonValueKind.String
+                    ? JsonDocument.Parse(wrappedResult.GetString()!)
+                    : JsonDocument.Parse(wrappedResult.GetRawText());
+                if (resultJson.RootElement.GetProperty("status").GetString() == "ok" &&
+                    resultJson.RootElement.TryGetProperty("snapshotId", out var resultId))
+                {
+                    snapshot = resultId.GetString()!;
+                }
+                continue;
+            }
             if (root.GetProperty("status").GetString() == "ok" && root.TryGetProperty("snapshotId", out var id))
             {
                 snapshot = id.GetString()!;
@@ -231,20 +285,19 @@ public sealed class ScenarioTests
         }
     }
 
-    private sealed class CaptureFoundryHandler : HttpMessageHandler
+    private sealed class CaptureOllamaHandler : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
         public List<string> ToolNames { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Assert.Equal("/v1/chat/completions", request.RequestUri?.AbsolutePath);
+            Assert.Equal("/api/chat", request.RequestUri?.AbsolutePath);
             Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
             using var json = JsonDocument.Parse(Requests.Last());
             var root = json.RootElement;
-            var hasToolChoice = root.TryGetProperty("tool_choice", out var toolChoice);
-            var toolName = hasToolChoice && toolChoice.ValueKind == JsonValueKind.Object
-                ? toolChoice.GetProperty("function").GetProperty("name").GetString()
+            var toolName = root.TryGetProperty("tools", out var availableTools) && availableTools.GetArrayLength() > 0
+                ? Assert.Single(availableTools.EnumerateArray()).GetProperty("function").GetProperty("name").GetString()
                 : null;
             object message;
             if (toolName is not null)
@@ -267,8 +320,7 @@ public sealed class ScenarioTests
                     {
                         new
                         {
-                            id = $"call-{Requests.Count}", type = "function",
-                            function = new { name = toolName, arguments = JsonSerializer.Serialize(arguments) }
+                            function = new { name = toolName, arguments }
                         }
                     }
                 };
@@ -276,15 +328,13 @@ public sealed class ScenarioTests
             else
             {
                 Assert.False(root.TryGetProperty("tools", out _));
-                Assert.False(hasToolChoice);
                 message = new { role = "assistant", content = ScriptedChatClient.Report };
             }
 
             var response = new
             {
-                id = $"completion-{Requests.Count}", @object = "chat.completion", created = 1, model = "qwen3.5-9b",
-                choices = new[] { new { index = 0, message, finish_reason = toolName is null ? "stop" : "tool_calls" } },
-                usage = new { prompt_tokens = 100, completion_tokens = 20, total_tokens = 120 }
+                model = "gemma4:26b", created_at = "2026-11-22T12:00:00Z",
+                message, done = true, done_reason = "stop", prompt_eval_count = 100, eval_count = 20
             };
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -293,7 +343,7 @@ public sealed class ScenarioTests
         }
     }
 
-    private sealed class ScriptedChatClient(bool invokeTools = true) : IChatClient
+    private sealed class ScriptedChatClient(bool invokeTools = true, string? failure = null) : IChatClient
     {
         public const string Report = "Fixture-only maintenance brief: synthetic trends need qualified technician review.";
         public int Calls { get; private set; }
@@ -315,7 +365,7 @@ public sealed class ScenarioTests
             var message = new ChatMessage(ChatRole.Assistant, Report);
             if (function is not null && invokeTools)
             {
-                Assert.Equal(ChatToolMode.RequireSpecific(function.Name), options?.ToolMode);
+                Assert.Equal(ChatToolMode.Auto, options?.ToolMode);
                 var snapshot = FindSnapshot(materialized.SelectMany(item => item.Contents).OfType<FunctionResultContent>()
                     .Select(result => result.Result!.ToString()!));
                 var arguments = new Dictionary<string, object?>();
@@ -326,18 +376,24 @@ public sealed class ScenarioTests
                 }
                 if (function.Name == "read_maintenance_history")
                 {
-                    arguments["snapshotId"] = snapshot;
+                    arguments["snapshotId"] = failure == "wrong-snapshot" ? "invented-id" : snapshot;
                     SnapshotIds.Add(snapshot);
                 }
+                var name = failure == "wrong-tool" ? "read_sensor_summary" : function.Name;
                 message = new ChatMessage(ChatRole.Assistant,
-                    [new FunctionCallContent($"call-{Calls}", function.Name, arguments)]);
+                    [new FunctionCallContent($"call-{Calls}", name, arguments)]);
+                if (failure == "multiple-tools")
+                {
+                    message.Contents.Add(new FunctionCallContent($"extra-{Calls}", name, arguments));
+                }
             }
 
             return Task.FromResult(new ChatResponse(message)
             {
                 ModelId = "test-model",
                 ResponseId = $"response-{Calls}",
-                FinishReason = function is not null && invokeTools ? ChatFinishReason.ToolCalls : ChatFinishReason.Stop,
+                FinishReason = function is not null && invokeTools ? ChatFinishReason.ToolCalls
+                    : failure == "truncated-brief" ? ChatFinishReason.Length : ChatFinishReason.Stop,
                 Usage = new UsageDetails { InputTokenCount = 100, OutputTokenCount = 20 }
             });
         }
@@ -348,7 +404,7 @@ public sealed class ScenarioTests
 
         public object? GetService(Type serviceType, object? serviceKey = null) =>
             serviceType == typeof(ChatClientMetadata)
-                ? new ChatClientMetadata("foundry-local-test", new Uri("http://127.0.0.1:1234/v1"), "test-model")
+                ? new ChatClientMetadata("ollama-test", new Uri("http://127.0.0.1:11434"), "test-model")
                 : null;
 
         public void Dispose() { }

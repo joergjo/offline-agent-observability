@@ -4,9 +4,9 @@ This solution accelerator shows how agents in disconnected environments can reco
 
 ## Sample agents
 
-The working sample is [C#/.NET 10](sample-agents/demo-agent-cs/) with Microsoft Agent Framework and Foundry Local. The Go and Python directories are placeholders. Use [sample-agents.md](sample-agents.md) for model preparation, run commands, and expected trajectories.
+The [C#/.NET 10](sample-agents/demo-agent-cs/) sample uses Microsoft Agent Framework; the [Go](sample-agents/demo-agent-go/) sample uses Genkit. Both use Ollama with `gemma4:26b`. Use [sample-agents.md](sample-agents.md) for model preparation, run commands, and expected trajectories.
 
-- **Runtime:** `Program.cs` owns startup, model lifecycle, and OTLP export. Keep inference on loopback and app telemetry pointed at a local or site collector. Model downloads and Qwen cache repairs belong only in `--prepare`; `FoundryModelPreparation.cs` derives IDs from the tokenizer, preserves the original config, and rejects conflicts.
+- **Runtime:** `Program.cs` owns the Ollama client and OTLP export, not the server or model lifecycle. Keep inference on loopback and app telemetry pointed at a local or site collector. Download models externally with `ollama pull` before disconnecting; the app never downloads or repairs models. Keep provider options in `OllamaModel.cs` and the scenario behind `IChatClient` so Foundry Local can be added back independently.
 - **Paired comparison:** In `DemoScenario.cs` and `DemoTools.cs`, preserve the same synthetic, read-only task for both variants. The default deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep the flaws in code, preserve bounded execution and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, not operating advice.
 - **Trace evidence:** Keep payload capture always enabled and synthetic-only. Treat an expired snapshot as a business outcome, not a span error. Preserve distinct agent identities and distinguish actual provider token counts from character counts.
 

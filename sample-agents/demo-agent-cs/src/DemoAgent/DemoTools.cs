@@ -12,6 +12,7 @@ public sealed class DemoTools(bool healthy = false)
     private int _calls;
 
     public bool Healthy { get; } = healthy;
+    internal string CurrentSnapshot => _currentSnapshot;
     public string Variant => Healthy ? "healthy" : "flawed";
     public int Calls => Volatile.Read(ref _calls);
     public int ExpiredSnapshotAttempts { get; private set; }
