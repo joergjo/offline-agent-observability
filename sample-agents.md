@@ -186,3 +186,8 @@ per collection request, 256 for the text-only completion, a ten-minute deadline
 and Ctrl+C cancellation. Missing required tool evidence or hitting a limit is
 an error, not a successful maintenance brief.
 These are guardrails, not a token budget or an operational safety system.
+
+## Genkit with Go
+
+The [Go sample](sample-agents/demo-agent-go/README.md) runs the same paired
+scenario with Genkit, Ollama and Gemma 4, and exports detailed traces over OTLP.

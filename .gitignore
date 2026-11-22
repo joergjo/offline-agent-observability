@@ -1,3 +1,4 @@
 # Direnv
 .envrc
 .copilot-tracking/
+file-exporter/
