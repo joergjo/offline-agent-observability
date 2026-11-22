@@ -1,7 +1,7 @@
 receivers:
   otlp_json_file:
     include:
-      - /file-exporter/out.log
+      - /inbox/traces-*.jsonl
     start_at: beginning
     poll_interval: 10s
 
@@ -35,11 +35,3 @@ service:
       receivers: [otlp_json_file]
       processors: [batch]
       exporters: [otlp_http/azuremonitor]
-    # metrics:
-    #   receivers: [otlp_json_file]
-    #   processors: [batch]
-    #   exporters: [otlp_http/azuremonitor]
-    # logs:
-    #   receivers: [otlp_json_file]
-    #   processors: [batch]
-    #   exporters: [otlp_http/azuremonitor]

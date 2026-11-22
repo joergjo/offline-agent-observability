@@ -11,8 +11,12 @@ extensions:
   health_check:
     
 exporters:
-  file/no_rotation:
-    path: /file-exporter/out.log
+  file/traces:
+    path: /file-exporter/traces-demo-agent.jsonl
+    format: json
+    rotation:
+      max_megabytes: 10
+      max_backups: 100
 
 service:
   telemetry:
@@ -23,12 +27,12 @@ service:
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [file/no_rotation]
-    metrics:
-      receivers: [otlp]
-      processors: [batch]
-      exporters: [file/no_rotation]
-    logs:
-      receivers: [otlp]
-      processors: [batch]
-      exporters: [file/no_rotation]
+      exporters: [file/traces]
+#    metrics:
+#      receivers: [otlp]
+#      processors: [batch]
+#      exporters: [file/no_rotation]
+#    logs:
+#      receivers: [otlp]
+#      processors: [batch]
+#      exporters: [file/no_rotation]
