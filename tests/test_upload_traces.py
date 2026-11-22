@@ -39,6 +39,7 @@ if args[:3] == ["storage", "share", "generate-sas"]:
 elif args[:2] == ["storage", "file"]:
     assert "--sas-token" in args
     assert args[args.index("--auth-mode") + 1] == "key"
+    assert "--backup-intent" in args, "MissingRequiredHeader: x-ms-file-request-intent"
     account = args[args.index("--account-name") + 1]
     share = args[args.index("--share-name") + 1]
     name = args[args.index("--path") + 1]
@@ -65,6 +66,7 @@ else:
     assert "api-version=2026-10-06" in request_url
     assert "skoid=test-issuer" in request_url
     assert "x-ms-version=2026-10-06" in args
+    assert "x-ms-file-request-intent=backup" in args, "MissingRequiredHeader: x-ms-file-request-intent"
     assert "x-ms-file-rename-replace-if-exists=false" in args
     url = request_url.split("?")[0]
     source = next(a.split("=", 1)[1] for a in args

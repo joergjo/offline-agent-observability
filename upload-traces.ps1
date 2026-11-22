@@ -79,7 +79,7 @@ inputs
             $azArgs = @(
                 'storage', 'file', 'exists'
                 '--account-name', $StorageAccount, '--share-name', $Share, '--path', $name
-                '--sas-token', $sas, '--auth-mode', 'key', '--timeout', '60'
+                '--sas-token', $sas, '--auth-mode', 'key', '--backup-intent', '--timeout', '60'
                 '--query', 'exists', '--output', 'tsv', '--only-show-errors'
             )
             $exists = az @azArgs
@@ -99,7 +99,7 @@ inputs
             $azArgs = @(
                 'storage', 'file', 'upload'
                 '--account-name', $StorageAccount, '--share-name', $Share, '--path', "$name.tmp"
-                '--source', $staged, '--sas-token', $sas, '--auth-mode', 'key'
+                '--source', $staged, '--sas-token', $sas, '--auth-mode', 'key', '--backup-intent'
                 '--validate-content', '--no-progress', '--timeout', '60'
                 '--output', 'none', '--only-show-errors'
             )
@@ -113,6 +113,7 @@ inputs
                 'rest', '--method', 'put', '--skip-authorization-header'
                 '--url', "${finalUrl}?comp=rename&api-version=$storageApiVersion&$sas"
                 '--headers', "x-ms-version=$storageApiVersion", "x-ms-date=$date"
+                'x-ms-file-request-intent=backup'
                 "x-ms-file-rename-source=$temporaryUrl", 'x-ms-file-rename-replace-if-exists=false'
                 '--output', 'none', '--only-show-errors'
             )

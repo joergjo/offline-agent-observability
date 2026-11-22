@@ -74,7 +74,7 @@ for backup in "$@"; do
     final_url="${base_url}/${name}"
     if ! exists=$(az storage file exists \
         --account-name "$account" --share-name "$share" --path "$name" \
-        --sas-token "$sas" --auth-mode key --timeout 60 \
+        --sas-token "$sas" --auth-mode key --backup-intent --timeout 60 \
         --query exists --output tsv --only-show-errors); then
         printf 'Cannot check destination %s; upload aborted.\n' "$name" >&2
         exit 1
@@ -95,7 +95,7 @@ for backup in "$@"; do
     printf 'Uploading %s\n' "$name"
     if ! az storage file upload \
         --account-name "$account" --share-name "$share" --path "${name}.tmp" \
-        --source "$staged" --sas-token "$sas" --auth-mode key \
+        --source "$staged" --sas-token "$sas" --auth-mode key --backup-intent \
         --validate-content --no-progress --timeout 60 \
         --output none --only-show-errors; then
         printf 'Upload failed; unpublished .tmp file may remain for %s\n' "$name" >&2
@@ -106,6 +106,7 @@ for backup in "$@"; do
     if ! az rest --method put --skip-authorization-header \
         --url "${final_url}?comp=rename&api-version=${storage_api_version}&${sas}" \
         --headers "x-ms-version=${storage_api_version}" \
+            'x-ms-file-request-intent=backup' \
             "x-ms-date=$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')" \
             "x-ms-file-rename-source=${temporary_url}" \
             'x-ms-file-rename-replace-if-exists=false' \

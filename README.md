@@ -81,6 +81,12 @@ put the token in source control or enable shell tracing or debug logging;
 Azure CLI receives it in command arguments, which can be visible
 to local process inspection. These calls use SAS authentication; `az rest`
 explicitly disables automatic Microsoft Entra authorization.
+For File service user-delegation SAS, the uploaders also send
+`x-ms-file-request-intent: backup` on existence checks, file creation,
+range uploads, and rename. The storage commands use `--backup-intent`;
+the REST rename sets the header explicitly. This selects backup semantics
+using the issuer's permissions; it does not sign in the uploader or add an
+Entra bearer token.
 
 Generate a token using `create-upload-sas.sh`. It defaults to 60 minutes of
 validity, permits HTTPS only, and scopes access to the specified existing
