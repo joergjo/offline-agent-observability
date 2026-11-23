@@ -164,6 +164,16 @@ Missing required tool evidence or hitting a limit is
 an error, not a successful maintenance brief.
 These are guardrails, not a token budget or an operational safety system.
 
+## LangChain with Python
+
+The [Python sample](sample-agents/demo-agent-py/README.md) uses Python 3.15,
+uv, LangChain 1.5, `langchain-ollama`, and the same local `gemma4:26b` model to
+run the C# sample's paired maintenance-evidence scenario. Its default variant
+deliberately retries a nonretryable expired snapshot and drops archive filters;
+`--healthy` is the control. LangChain model and tool spans, outgoing HTTP spans,
+and the scenario's `demo.*` evidence are exported over OTLP to the local
+collector. Synthetic content capture is always enabled for this sample.
+
 ## Genkit with Go
 
 The [Go sample](sample-agents/demo-agent-go/README.md) runs the same paired
