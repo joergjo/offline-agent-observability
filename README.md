@@ -44,6 +44,12 @@ TODO: How does it work?
 
 ### Cloud backend
 
+[`infra/main.bicep`](infra/main.bicep) wires together the modules in
+[`infra/modules/`](infra/modules/): `storage.bicep` owns the storage account,
+file share, and storage role assignment; `collector.bicep` owns the Container
+App, environment, diagnostics, and environment storage mounts; `monitor.bicep`
+owns the monitoring resources. The deployment parameters and outputs are unchanged.
+
 The Azure Container Apps collector uses its system-assigned managed identity to
 publish traces. Use `deploy.sh` or `deploy.ps1` to deploy the infrastructure
 and grant the collector the Monitoring Metrics Publisher role on the data
