@@ -6,6 +6,7 @@ from langchain_core.tools import BaseTool
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
+from demo_agent_py.ollama_model import request_options
 from demo_agent_py.telemetry import INSTRUMENTATION_SCOPE
 from demo_agent_py.tools import ASSET_ID, EXPIRED_SNAPSHOT, DemoTools
 
@@ -77,7 +78,7 @@ class MaintenanceScenario:
             directive = self._directive(required_tool, snapshot)
             messages.append(HumanMessage(directive))
             if required_tool is None:
-                response = model.bind(num_predict=256).invoke(messages)
+                response = model.bind(options=request_options(256)).invoke(messages)
                 calls = response.tool_calls
                 if calls:
                     raise RuntimeError("The model requested a tool instead of returning the evidence brief.")
@@ -90,7 +91,7 @@ class MaintenanceScenario:
                 return brief
 
             selected = self.langchain_tools[required_tool]
-            response = model.bind_tools([selected]).bind(num_predict=384).invoke(messages)
+            response = model.bind_tools([selected]).bind(options=request_options(384)).invoke(messages)
             calls = response.tool_calls
             if len(calls) != 1 or calls[0]["name"] != required_tool:
                 raise RuntimeError(

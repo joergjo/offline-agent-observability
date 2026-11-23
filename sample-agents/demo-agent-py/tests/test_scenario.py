@@ -1,12 +1,13 @@
 import json
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import BaseTool
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from demo_agent_py.ollama_model import create_model, request_options
 from demo_agent_py.scenario import MaintenanceScenario
 from demo_agent_py.tools import EXPIRED_SNAPSHOT, DemoTools
 
@@ -29,7 +30,13 @@ class ScriptedModel:
 
     def bind(self, **kwargs: object) -> ScriptedModel:
         if "num_predict" in kwargs:
-            self.pending_limit = int(kwargs["num_predict"])
+            raise TypeError("Client.chat() got an unexpected keyword argument 'num_predict'")
+        if "options" in kwargs:
+            options = kwargs["options"]
+            assert isinstance(options, dict)
+            self.pending_limit = int(options["num_predict"])
+            assert options["num_ctx"] == 4096
+            assert options["temperature"] == 0
         return self
 
     def bind_tools(self, tools: list[BaseTool]) -> ScriptedModel:
@@ -185,3 +192,25 @@ class RefusingModel(ScriptedModel):
         del input
         self.calls += 1
         return AIMessage("not calling a tool")
+
+
+def test_ollama_output_limit_is_sent_inside_request_options() -> None:
+    captured: dict[str, object] = {}
+
+    class RecordingClient:
+        def chat(self, **kwargs: object):
+            captured.update(kwargs)
+            raise RuntimeError("request captured")
+
+    model = create_model()
+    model._client = RecordingClient()
+
+    with pytest.raises(RuntimeError, match="request captured"):
+        model.bind(options=request_options(256)).invoke([HumanMessage("test")])
+
+    assert "num_predict" not in captured
+    assert captured["options"] == {
+        "num_ctx": 4096,
+        "num_predict": 256,
+        "temperature": 0,
+    }

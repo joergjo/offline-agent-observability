@@ -4,15 +4,11 @@ import time
 from contextlib import contextmanager
 from types import FrameType
 
-from langchain_ollama import ChatOllama
-
+from demo_agent_py.ollama_model import MODEL_NAME, create_model
 from demo_agent_py.options import DemoOptions
 from demo_agent_py.scenario import MaintenanceScenario
 from demo_agent_py.telemetry import configure_telemetry
 from demo_agent_py.tools import DemoTools
-
-MODEL_NAME = "gemma4:26b"
-OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 
 
 def main() -> None:
@@ -20,16 +16,7 @@ def main() -> None:
 
     telemetry = configure_telemetry()
     try:
-        model = ChatOllama(
-            model=MODEL_NAME,
-            base_url=OLLAMA_BASE_URL,
-            temperature=0,
-            num_ctx=4096,
-            num_predict=384,
-            reasoning=False,
-            client_kwargs={"timeout": 180},
-            sync_client_kwargs={"timeout": 180},
-        )
+        model = create_model()
         print(f"Local Ollama model: {MODEL_NAME}")
         print(
             "Synthetic evidence brief: "
