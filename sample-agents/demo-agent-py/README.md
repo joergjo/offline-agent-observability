@@ -43,9 +43,16 @@ independent choices. Each run exposes one required tool per model round,
 validates its request, permits at most eight model rounds and 12 tool calls, and
 has a ten-minute deadline.
 
-The sample prints its trace ID and exports the scenario, LangChain model and
-tool activity, and outgoing loopback HTTP under `example.demoagent.py`. The
-default endpoint is the standard OTLP target `http://localhost:4317` over gRPC.
+The sample creates a real LangChain agent with `create_agent`. A recovery-policy
+middleware controls the available tool for each model call, validates the model's
+request, and applies the 384-token tool-round or 256-token brief limit. The
+application therefore remains a deterministic paired comparison without
+bypassing LangChain's agent loop.
+
+The sample prints its trace ID and exports an `invoke_agent` span enclosing the
+LangChain model and tool activity, plus outgoing loopback HTTP, under
+`example.demoagent.py`. The default endpoint is the standard OTLP target
+`http://localhost:4317` over gRPC.
 For HTTP/protobuf, set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` and
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Trace-specific settings
 take precedence and standard `OTEL_EXPORTER_OTLP_*` headers and credentials

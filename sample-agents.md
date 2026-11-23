@@ -171,8 +171,9 @@ uv, LangChain 1.5, `langchain-ollama`, and the same local `gemma4:26b` model to
 run the C# sample's paired maintenance-evidence scenario. Its default variant
 deliberately retries a nonretryable expired snapshot and drops archive filters;
 `--healthy` is the control. LangChain model and tool spans, outgoing HTTP spans,
-and the scenario's `demo.*` evidence are exported over OTLP to the local
-collector. Synthetic content capture is always enabled for this sample.
+an `invoke_agent` span for the `create_agent` graph, and the scenario's `demo.*`
+evidence are exported over OTLP to the local collector. Synthetic content
+capture is always enabled for this sample.
 
 ## Genkit with Go
 
