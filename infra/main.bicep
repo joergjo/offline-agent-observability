@@ -96,6 +96,19 @@ resource replayMount 'Microsoft.App/managedEnvironments/storages@2026-07-01' = {
   }
 }
 
+resource replayStateMount 'Microsoft.App/managedEnvironments/storages@2026-07-01' = {
+  parent: environment
+  name: 'replay-state'
+  properties: {
+    azureFile: {
+      accessMode: 'ReadWrite'
+      accountName: storageAccount.name
+      accountKey: storageAccount.listKeys().keys[0].value
+      shareName: share.name
+    }
+  }
+}
+
 resource collector 'Microsoft.App/containerApps@2026-07-01' = {
   name: '${namePrefix}-collector'
   location: location
@@ -135,6 +148,10 @@ resource collector 'Microsoft.App/containerApps@2026-07-01' = {
               volumeName: 'replay'
               mountPath: '/file-exporter'
             }
+            {
+              volumeName: 'replay-state'
+              mountPath: '/var/lib/otelcol'
+            }
           ]
         }
       ]
@@ -147,6 +164,12 @@ resource collector 'Microsoft.App/containerApps@2026-07-01' = {
           name: 'replay'
           storageType: 'AzureFile'
           storageName: replayMount.name
+        }
+        {
+          name: 'replay-state'
+          storageType: 'AzureFile'
+          storageName: replayStateMount.name
+          mountOptions: 'uid=10001,gid=10001,dir_mode=0700,file_mode=0600'
         }
       ]
     }

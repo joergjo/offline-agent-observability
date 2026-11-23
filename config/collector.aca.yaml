@@ -6,11 +6,16 @@ receivers:
     poll_interval: 10s
     force_flush_period: 0s
     max_log_size: 16MiB
+    storage: file_storage/receiver
 
 processors:
   batch:
 
 extensions:
+  file_storage/receiver:
+    directory: /var/lib/otelcol/receiver-state
+    create_directory: true
+    fsync: true
   azure_auth:
     managed_identity: {}
     scopes: [https://monitor.azure.com/.default]
@@ -25,7 +30,7 @@ service:
   telemetry:
     logs:
       level: debug
-  extensions: [azure_auth]
+  extensions: [azure_auth, file_storage/receiver]
   pipelines:
     traces:
       receivers: [otlp_json_file]

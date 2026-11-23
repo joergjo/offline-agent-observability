@@ -15,7 +15,8 @@ services:
     command: [ "--config=/conf/collector-config.yaml" ]
     volumes:
       - ./config/collector.intake.yaml:/conf/collector-config.yaml:ro
-      - ./inbox:/inbox:rwz
+      - ./inbox:/inbox:ro,z
+      - ./collector-state:/var/lib/otelcol:rw,z
     environment:
       - CLIENT_ID=${CLIENT_ID}
       - CLIENT_SECRET=${CLIENT_SECRET}

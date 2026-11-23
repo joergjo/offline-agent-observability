@@ -175,8 +175,63 @@ until transfer succeeds, and size the exporter's backup retention for the
 longest offline period. Rotation is size-based, so low-volume data can stay
 in the active file until more telemetry triggers rotation. This script does
 not finalize that file, change collector configuration, or guarantee
-exactly-once ingestion: the current Azure receiver keeps offsets only in
-memory and may replay published files after a restart.
+exactly-once ingestion. Persistent receiver checkpoints reduce replay after
+restarts, but do not acknowledge successful delivery to Azure Monitor.
+
+### Persistent replay checkpoints
+
+Both replay receiver configurations use `file_storage/receiver` to persist
+file fingerprints and read offsets, with `fsync` enabled. On restart, the
+receiver resumes known files at their saved offsets and reads new files from
+the beginning. Keep the receiver ID, storage directory, and published file
+contents stable.
+
+| Runtime | Persistent location |
+| --- | --- |
+| Compose intake (`compose.intake.yaml`) or cloud simulation (`compose.full.yaml`) | Separate bind mount `./collector-state` at `/var/lib/otelcol`; checkpoints are in `./collector-state/receiver-state/` |
+| Azure Container Apps | `receiver-state/` in the existing `replay` Azure Files share, mounted read/write at `/var/lib/otelcol` through a second storage definition |
+
+Compose reads trace input from `./inbox`, mounted at `/inbox` read-only.
+The Azure collector retains its read-only `/file-exporter` input mount.
+The extension creates `receiver-state/` automatically; that directory does
+not match the receiver's `traces-*.jsonl` glob. The additional Azure mount
+exposes the same share read/write, so these paths are not a security boundary:
+the share-scoped uploader SAS can also access the state directory.
+
+Create `inbox` and `collector-state` before starting Compose. On Linux,
+ensure `collector-state` is writable by the image's UID/GID `10001:10001`
+(for example, `sudo chown 10001:10001 collector-state`). Azure's state mount
+sets that ownership and owner-only file/directory modes through SMB mount
+options. Redeploy `infra/main.bicep` to apply the Azure mount and config changes;
+no separate share or pre-created state directory is needed.
+
+Only **one Collector process** may use this checkpoint database. Do not run
+both Compose replay modes against the same `collector-state` concurrently.
+Azure remains configured for one replica and single-revision mode, but
+revisions can overlap during deployment: stop the old revision before
+starting a replacement that uses the same state. The bbolt database requires
+working filesystem locks; do not disable SMB byte-range locking with `nobrl`.
+Check startup logs for storage/locking failures on the actual Azure mount;
+local container tests do not establish Azure SMB compatibility.
+
+Existing in-memory offsets cannot be migrated: the first start with empty
+state reads all retained input again. Losing or deliberately clearing state
+while the Collector is stopped likewise replays retained files. Preserve the
+state directory across container recreation. Checkpoints record reads, not
+backend ingestion: a crash can still duplicate records since the last saved
+offset or lose data already checkpointed but still in the in-memory batch or
+exporter queue. This is not an exactly-once delivery mechanism.
+
+Run the restart regression tests with Python 3 and a running Docker daemon:
+
+```bash
+python3 tests/test_receiver_persistence.py
+```
+
+They run the pinned Collector with synthetic traces and local output instead
+of Azure authentication/export, exercising both receiver configs through
+container recreation and abrupt termination without replaying checkpointed
+records, as well as appended input and newly arrived files.
 
 ## Adopting the Solution Accelerator
 
