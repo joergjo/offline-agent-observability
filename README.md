@@ -112,7 +112,12 @@ are cleared for the issuance command.
 
 The issuer needs **Storage File Delegator** at storage-account scope (or
 higher) to obtain the delegation key, plus file data-access permissions for
-the replay share. **Storage File Data Privileged Contributor** is a built-in
+the replay share. Bicep assigns **Storage File Data Privileged Contributor**
+to the user initiating deployment at the created storage account's scope.
+Deploy while signed in as a user with permission to create role assignments
+at that scope; this assignment is not intended for service-principal or
+managed-identity deployments. **Storage File Delegator** must still be
+granted separately. **Storage File Data Privileged Contributor** is a built-in
 option for data access, but grants more than the uploader's `rw`; use a
 custom role if the issuer also needs least-privilege read/write access with
 the required backup-semantics data actions. A delegated SAS cannot exceed

@@ -6,6 +6,11 @@ targetScope = 'resourceGroup'
 param namePrefix string
 
 var location = resourceGroup().location
+var currentUserPrincipalId = deployer().objectId
+var storageFileDataPrivilegedContributorRoleId = subscriptionResourceId(
+  'Microsoft.Authorization/roleDefinitions',
+  '69566ab7-960f-475b-8e7c-b3118f30c6bd'
+)
 
 var shareName = 'replay'
 var collectorImage = 'otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea'
@@ -31,6 +36,16 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2026-09-01' = {
     allowSharedKeyAccess: true
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
+  }
+}
+
+resource currentUserStorageFileRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, currentUserPrincipalId, storageFileDataPrivilegedContributorRoleId)
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: storageFileDataPrivilegedContributorRoleId
+    principalId: currentUserPrincipalId
+    principalType: 'User'
   }
 }
 
