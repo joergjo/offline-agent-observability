@@ -179,3 +179,14 @@ capture is always enabled for this sample.
 
 The [Go sample](sample-agents/demo-agent-go/README.md) runs the same paired
 scenario with Genkit, Ollama and Gemma 4, and exports detailed traces over OTLP.
+
+## Google ADK with Go
+
+The [ADK Go sample](sample-agents/demo-agent-go-adk/README.md) uses Google ADK's
+LLM agent, function tools, and runner with the same local Ollama `gemma4:26b`
+model and synthetic maintenance-evidence task. The default deliberately retries
+a nonretryable expired snapshot and drops archive filters; `--healthy` is the
+control. Both variants default to ten sequential runs, with `--runs` to override.
+ADK agent/model/tool spans, local evidence spans, and outgoing loopback HTTP
+spans are exported over OTLP to the local collector with synthetic content
+capture always enabled. No Google Cloud credentials or cloud inference are used.

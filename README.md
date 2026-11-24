@@ -38,6 +38,7 @@ TODO: How does it work?
 - A Windows 11 PC or Mac (Apple Silicon) running macOS 27 with at least 16 GB of RAM and 20 GB of free disk space for the sample agents to run. The sample agents download a large LLM model (~10 GB) to run locally, which requires sufficient disk space and memory. Your machine must also support GPU acceleration for the LLM model to run efficiently. The sample agents will not run on machines that do not support GPU acceleration.
 - Azure CLI installed and logged in to your Azure subscription.
 - [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+- [Go 1.27](https://go.dev/dl/) for the Genkit and Google ADK samples
 - [Python 3.15](https://www.python.org/downloads/) and [uv](https://docs.astral.sh/uv/) for the LangChain sample
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
 - At least 16 GB of RAM and 20 GB of free disk space for the sample agents to run. The sample agents download a large LLM model (~10 GB) to run locally, which requires sufficient disk space and memory.
