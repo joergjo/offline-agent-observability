@@ -77,9 +77,12 @@ responses, counts, or spans in normal execution.
 
 The default service is `example.demoagent.go.adk`. The application prints the
 trace ID and exports scenario, ADK agent/model/tool, local evidence-tool, and
-outgoing loopback HTTP spans. Agent identities are distinct:
-`MiningMaintenanceAgent-Go-ADK-flawed` / `mining-maintenance-go-adk-flawed` and
-`MiningMaintenanceAgent-Go-ADK-healthy` / `mining-maintenance-go-adk-healthy`.
+outgoing loopback HTTP spans. Agent names are
+`MiningMaintenanceAgent-go-adk-flawed` / `MiningMaintenanceAgent-go-adk-healthy`.
+The `demo.variant` attribute and agent IDs
+`urn:demo:agent:mining-maintenance:go:adk:flawed` /
+`urn:demo:agent:mining-maintenance:go:adk:healthy` on the scenario span
+also distinguish them.
 
 Compare `demo.tool.calls`, `demo.archive.expired_attempts`,
 `demo.archive.returned_records`, and `demo.archive.relevant_records`. The

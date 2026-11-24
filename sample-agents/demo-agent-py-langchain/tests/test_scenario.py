@@ -231,13 +231,14 @@ def test_ollama_output_limit_is_sent_inside_request_options() -> None:
     }
 
 
-def test_langchain_agent_emits_invoke_agent_span() -> None:
+@pytest.mark.parametrize("healthy", [False, True])
+def test_langchain_agent_emits_invoke_agent_span(healthy: bool) -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     instrumentor = LangChainInstrumentor()
     instrumentor.instrument(tracer_provider=provider)
-    tools = DemoTools(tracer=provider.get_tracer("test"))
+    tools = DemoTools(healthy=healthy, tracer=provider.get_tracer("test"))
 
     try:
         model = ScriptedChatModel(demo_tools=tools)
@@ -250,7 +251,13 @@ def test_langchain_agent_emits_invoke_agent_span() -> None:
     agent = next(span for span in spans if span.name.startswith("invoke_agent"))
     assert agent.parent.span_id == root.context.span_id
     assert agent.attributes["gen_ai.operation.name"] == "invoke_agent"
-    assert agent.attributes["gen_ai.agent.name"] == "MiningMaintenanceAgent-py-flawed"
+    expected_name = f"MiningMaintenanceAgent-py-langchain-{'healthy' if healthy else 'flawed'}"
+    assert agent.attributes["gen_ai.agent.name"] == expected_name
+    assert root.attributes["gen_ai.agent.name"] == expected_name
+    assert root.attributes["demo.variant"] == ("healthy" if healthy else "flawed")
+    assert root.attributes["gen_ai.agent.id"] == (
+        f"urn:demo:agent:mining-maintenance:py:langchain:{'healthy' if healthy else 'flawed'}"
+    )
     tool_spans = [
         span
         for span in spans

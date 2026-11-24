@@ -146,9 +146,16 @@ before comparing steady-state runs: a cold request can include model loading.
 
 Traces include the root scenario, Agent Framework agent invocation, each model
 request, local tool work and outgoing loopback HTTP calls. The root and local
-tools carry `demo.variant`; agent names/IDs are stable and distinct:
-`MiningMaintenanceAgent-flawed` / `mining-maintenance-flawed` and
-`MiningMaintenanceAgent-healthy` / `mining-maintenance-healthy`.
+tools carry `demo.variant`. Agent names use `MiningMaintenanceAgent-<lang>-<framework>-<variant>`,
+where the implementation is `cs-maf`, `py-langchain`, `go-genkit`, or `go-adk`
+and the variant is `flawed` or `healthy`, for example
+`MiningMaintenanceAgent-cs-maf-flawed`.
+Agent names, `demo.variant`, and agent IDs distinguish the variants.
+Agent IDs use `urn:demo:agent:mining-maintenance:<lang>:<framework>:<variant>`,
+for example `urn:demo:agent:mining-maintenance:cs:maf:flawed`.
+These stable IDs identify the implementation and variant, not an individual run.
+MAF sets the ID on its agent; the other samples set `gen_ai.agent.id` on the
+scenario span.
 
 Content capture is **always enabled**. Agent/chat instrumentation includes
 synthetic messages and local spans include `gen_ai.tool.call.arguments` and

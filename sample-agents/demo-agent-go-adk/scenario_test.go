@@ -312,6 +312,10 @@ func assertTraceEvidence(t *testing.T, spans []sdktrace.ReadOnlySpan, runs, call
 	t.Helper()
 	rootIDs := map[string]bool{}
 	models, agents, tools, localTools, expiredSpans, httpSpans := 0, 0, 0, 0, 0, 0
+	variant := "flawed"
+	if healthy {
+		variant = "healthy"
+	}
 	for _, span := range spans {
 		attrs := attribute.NewSet(span.Attributes()...)
 		if span.Status().Code == codes.Error {
@@ -319,6 +323,9 @@ func assertTraceEvidence(t *testing.T, spans []sdktrace.ReadOnlySpan, runs, call
 		}
 		switch {
 		case span.Name() == "demo.mine_maintenance":
+			if name, _ := attrs.Value("gen_ai.agent.name"); name.AsString() != "MiningMaintenanceAgent-go-adk-"+variant {
+				t.Errorf("unexpected scenario agent name %q", name.AsString())
+			}
 			rootIDs[span.SpanContext().TraceID().String()] = true
 			for key, expected := range map[attribute.Key]int{
 				"demo.tool.calls": calls, "demo.archive.expired_attempts": expired,
@@ -328,15 +335,14 @@ func assertTraceEvidence(t *testing.T, spans []sdktrace.ReadOnlySpan, runs, call
 					t.Errorf("%s = %v, want %d", key, actual, expected)
 				}
 			}
-			variant := "flawed"
-			if healthy {
-				variant = "healthy"
-			}
-			if id, _ := attrs.Value("gen_ai.agent.id"); id.AsString() != "mining-maintenance-go-adk-"+variant {
+			if id, _ := attrs.Value("gen_ai.agent.id"); id.AsString() != "urn:demo:agent:mining-maintenance:go:adk:"+variant {
 				t.Errorf("unexpected agent ID %q", id.AsString())
 			}
 		case strings.HasPrefix(span.Name(), "invoke_agent"):
 			agents++
+			if name, _ := attrs.Value("gen_ai.agent.name"); name.AsString() != "MiningMaintenanceAgent-go-adk-"+variant {
+				t.Errorf("unexpected ADK agent name %q", name.AsString())
+			}
 		case strings.HasPrefix(span.Name(), "generate_content"):
 			models++
 			for key, expected := range map[attribute.Key]int64{"gen_ai.usage.input_tokens": 100, "gen_ai.usage.output_tokens": 20} {

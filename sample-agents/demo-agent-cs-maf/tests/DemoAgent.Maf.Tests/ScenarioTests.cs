@@ -112,6 +112,10 @@ public sealed class ScenarioTests
 
         Assert.Equal(healthy ? 4 : 6, tools.Calls);
         Assert.Equal(healthy ? 5 : 7, handler.Requests.Count);
+        Assert.Contains(spans, span => span.GetTagItem("gen_ai.agent.name")?.ToString() == $"MiningMaintenanceAgent-cs-maf-{tools.Variant}");
+        var agentSpan = Assert.Single(spans, span => span.GetTagItem("gen_ai.operation.name")?.ToString() == "invoke_agent");
+        Assert.Equal($"urn:demo:agent:mining-maintenance:cs:maf:{tools.Variant}",
+            agentSpan.GetTagItem("gen_ai.agent.id")?.ToString());
         Assert.Contains(spans, span => span.GetTagItem("gen_ai.usage.input_tokens")?.ToString() == "100");
         Assert.Contains(spans, span => span.GetTagItem("gen_ai.usage.output_tokens")?.ToString() == "20");
         Assert.Equal(

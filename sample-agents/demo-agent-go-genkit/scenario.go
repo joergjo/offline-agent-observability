@@ -72,8 +72,8 @@ func (s *scenario) run(ctx context.Context, g *genkit.Genkit, model ai.Model) (b
 func (s *scenario) runWithTools(ctx context.Context, g *genkit.Genkit, model ai.Model, tools map[string]ai.Tool) (brief string, err error) {
 	ctx, span := s.tracer.Start(ctx, "demo.mine_maintenance", trace.WithAttributes(
 		attribute.String("demo.variant", s.variant()),
-		attribute.String("gen_ai.agent.name", "MiningMaintenanceAgent-Go-"+s.variant()),
-		attribute.String("gen_ai.agent.id", "mining-maintenance-go-"+s.variant()),
+		attribute.String("gen_ai.agent.name", "MiningMaintenanceAgent-go-genkit-"+s.variant()),
+		attribute.String("gen_ai.agent.id", "urn:demo:agent:mining-maintenance:go:genkit:"+s.variant()),
 	))
 	defer func() {
 		if err != nil {

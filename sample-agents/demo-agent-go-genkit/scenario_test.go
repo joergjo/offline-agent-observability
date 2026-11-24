@@ -190,6 +190,13 @@ func TestScenario(t *testing.T) {
 			}
 			spans := recorder.Ended()
 			root := spans[len(spans)-1]
+			rootAttrs := attribute.NewSet(root.Attributes()...)
+			if name, _ := rootAttrs.Value("gen_ai.agent.name"); name.AsString() != "MiningMaintenanceAgent-go-genkit-"+tt.name {
+				t.Errorf("unexpected agent name %q", name.AsString())
+			}
+			if id, _ := rootAttrs.Value("gen_ai.agent.id"); id.AsString() != "urn:demo:agent:mining-maintenance:go:genkit:"+tt.name {
+				t.Errorf("unexpected agent ID %q", id.AsString())
+			}
 			expiredSpans, toolSpans := 0, 0
 			var modelContent, genkitToolIO bool
 			for _, span := range spans {

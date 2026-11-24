@@ -45,8 +45,8 @@ public static class DemoScenario
                 .Build(),
             new ChatClientAgentOptions
             {
-                Id = $"mining-maintenance-{tools.Variant}",
-                Name = $"MiningMaintenanceAgent-{tools.Variant}",
+                Id = $"urn:demo:agent:mining-maintenance:cs:maf:{tools.Variant}",
+                Name = $"MiningMaintenanceAgent-cs-maf-{tools.Variant}",
                 UseProvidedChatClientAsIs = true,
                 ChatOptions = options
             })

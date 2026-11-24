@@ -156,11 +156,11 @@ func (s *scenario) afterModel(_ agent.Context, response *model.LLMResponse, mode
 }
 
 func (s *scenario) run(ctx context.Context, llm model.LLM) (brief string, err error) {
-	agentName := "MiningMaintenanceAgent-Go-ADK-" + s.variant()
+	agentName := "MiningMaintenanceAgent-go-adk-" + s.variant()
 	ctx, span := s.tracer.Start(ctx, "demo.mine_maintenance", trace.WithAttributes(
 		attribute.String("demo.variant", s.variant()),
 		attribute.String("gen_ai.agent.name", agentName),
-		attribute.String("gen_ai.agent.id", "mining-maintenance-go-adk-"+s.variant()),
+		attribute.String("gen_ai.agent.id", "urn:demo:agent:mining-maintenance:go:adk:"+s.variant()),
 	))
 	defer func() {
 		if err != nil {

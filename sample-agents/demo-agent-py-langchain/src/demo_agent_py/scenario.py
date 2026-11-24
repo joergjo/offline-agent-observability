@@ -30,6 +30,8 @@ If it is expired, obtain the current snapshot before reading again.
 Identify the evidence used and any gaps. Use no other asset's records.
 This is not a request for operational advice or a failure prediction."""
 
+AGENT_NAME_PREFIX = "MiningMaintenanceAgent-py-langchain"
+
 
 class RecoveryPolicyMiddleware(AgentMiddleware):
     def __init__(
@@ -110,7 +112,7 @@ class MaintenanceAgent:
             tools=list(self.langchain_tools.values()),
             system_prompt=INSTRUCTIONS,
             middleware=[self.middleware],
-            name=f"MiningMaintenanceAgent-py-{tools.variant}",
+            name=f"{AGENT_NAME_PREFIX}-{tools.variant}",
         )
 
     def invoke(self) -> str:
@@ -157,8 +159,10 @@ class MaintenanceScenario:
     def run(self, model: BaseChatModel) -> str:
         with self.tracer.start_as_current_span("demo.mine_maintenance") as span:
             span.set_attribute("demo.variant", self.tools.variant)
-            span.set_attribute("gen_ai.agent.name", f"MiningMaintenanceAgent-py-{self.tools.variant}")
-            span.set_attribute("gen_ai.agent.id", f"mining-maintenance-py-{self.tools.variant}")
+            span.set_attribute("gen_ai.agent.name", f"{AGENT_NAME_PREFIX}-{self.tools.variant}")
+            span.set_attribute(
+                "gen_ai.agent.id", f"urn:demo:agent:mining-maintenance:py:langchain:{self.tools.variant}"
+            )
             print(f"Trace ID: {span.get_span_context().trace_id:032x}")
             try:
                 brief = MaintenanceAgent(model, self.tools).invoke()
