@@ -99,7 +99,7 @@ wheels = [
 ]
 
 [[package]]
-name = "demo-agent-py"
+name = "demo-agent-py-langchain"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

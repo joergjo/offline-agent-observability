@@ -1,4 +1,4 @@
-module github.com/joergjo/offline-agent-observability/sample-agents/demo-agent-go
+module github.com/joergjo/offline-agent-observability/sample-agents/demo-agent-go-genkit
 
 go 1.27.0
 

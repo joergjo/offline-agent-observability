@@ -12,7 +12,7 @@ then prepare the model and environment:
 
 ```sh
 ollama pull gemma4:26b
-cd sample-agents/demo-agent-py
+cd sample-agents/demo-agent-py-langchain
 uv sync
 ```
 
@@ -22,9 +22,9 @@ downloads a model. Set `OLLAMA_NO_CLOUD=1` when starting Ollama for offline-only
 operation.
 
 ```sh
-uv run demo-agent-py                 # intentionally flawed
-uv run demo-agent-py --healthy       # healthy control
-uv run demo-agent-py --runs 3        # override the default of 10 runs
+uv run demo-agent-py-langchain                 # intentionally flawed
+uv run demo-agent-py-langchain --healthy       # healthy control
+uv run demo-agent-py-langchain --runs 3        # override the default of 10 runs
 ```
 
 Both variants default to 10 sequential runs. Every run starts with fresh

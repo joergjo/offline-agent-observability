@@ -10,7 +10,7 @@ class DemoOptions:
     @classmethod
     def parse(cls, args: list[str]) -> DemoOptions:
         parser = argparse.ArgumentParser(
-            prog="demo-agent-py",
+            prog="demo-agent-py-langchain",
             description="Offline mining-site maintenance observability demo (Python 3.15)",
         )
         parser.add_argument("--healthy", action="store_true", help="use the healthy recovery and archive control")

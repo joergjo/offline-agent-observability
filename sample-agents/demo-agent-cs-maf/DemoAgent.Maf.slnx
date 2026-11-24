@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DemoAgent.Maf/DemoAgent.Maf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DemoAgent.Maf.Tests/DemoAgent.Maf.Tests.csproj" />
+  </Folder>
+</Solution>

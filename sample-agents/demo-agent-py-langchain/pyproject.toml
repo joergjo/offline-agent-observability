@@ -1,5 +1,5 @@
 [project]
-name = "demo-agent-py"
+name = "demo-agent-py-langchain"
 version = "0.1.0"
 description = "Offline LangChain agent observability demonstration"
 readme = "README.md"
@@ -15,11 +15,14 @@ dependencies = [
 ]
 
 [project.scripts]
-demo-agent-py = "demo_agent_py.main:main"
+demo-agent-py-langchain = "demo_agent_py.main:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "demo_agent_py"
 
 [dependency-groups]
 dev = [

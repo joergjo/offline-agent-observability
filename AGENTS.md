@@ -4,7 +4,7 @@ This solution accelerator shows how agents in disconnected environments can reco
 
 ## Sample agents
 
-The [C#/.NET 10](sample-agents/demo-agent-cs/) sample uses Microsoft Agent Framework; the [Go](sample-agents/demo-agent-go/) sample uses Genkit. Both use Ollama with `gemma4:26b`. Use [sample-agents.md](sample-agents.md) for model preparation, run commands, and expected trajectories.
+The [C#/.NET 10](sample-agents/demo-agent-cs-maf/) sample uses Microsoft Agent Framework; the [Go](sample-agents/demo-agent-go-genkit/) sample uses Genkit. Both use Ollama with `gemma4:26b`. Use [sample-agents.md](sample-agents.md) for model preparation, run commands, and expected trajectories.
 
 - **Runtime:** `Program.cs` owns the Ollama client and OTLP export, not the server or model lifecycle. Keep inference on loopback and app telemetry pointed at a local or site collector. Download models externally with `ollama pull` before disconnecting; the app never downloads or repairs models. Keep provider options in `OllamaModel.cs` and the scenario behind `IChatClient` so Foundry Local can be added back independently.
 - **Paired comparison:** In `DemoScenario.cs` and `DemoTools.cs`, preserve the same synthetic, read-only task for both variants. The default deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep the flaws in code, preserve bounded execution and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, not operating advice.
@@ -20,7 +20,7 @@ For framework changes, read the [Microsoft Agent Framework skill](.agents/skills
 
 ## Verify behavior changes
 
-Run `dotnet test --solution offline-agent-telemetry.slnx` from `sample-agents/demo-agent-cs` with .NET 10. Use the existing Microsoft.Testing.Platform/xUnit tests, scripted chat client, and capture transports to verify both trajectories, serialized requests, and OTLP payloads without a model download or cloud service.
+Run `dotnet test --solution DemoAgent.Maf.slnx` from `sample-agents/demo-agent-cs-maf` with .NET 10. Use the existing Microsoft.Testing.Platform/xUnit tests, scripted chat client, and capture transports to verify both trajectories, serialized requests, and OTLP payloads without a model download or cloud service.
 
 When checking live behavior, distinguish completed local inference, collector receipt, and Foundry Insights findings. A passing test or exporter flush does not establish collector receipt; an ingested trace does not guarantee an Insights finding. Compare both variants using observable tool counts, archive scope, reported token usage, and steady-state spans rather than model startup time.
 

@@ -3,7 +3,7 @@
 
 ## Microsoft Agent Framework with C# 
 
-The C# sample in [`sample-agents/demo-agent-cs`](sample-agents/demo-agent-cs) is a .NET 10 console demonstration of Microsoft Agent
+The C# sample in [`sample-agents/demo-agent-cs-maf`](sample-agents/demo-agent-cs-maf) is a .NET 10 console demonstration of Microsoft Agent
 Framework, **Ollama with Gemma 4**, and OpenTelemetry trace export over OTLP. It
 simulates maintenance triage for a dewatering pump at an Internet-disconnected
 mine. Inference, tools, data and the telemetry collector stay on the site.
@@ -36,9 +36,9 @@ does not establish Foundry Insights detection.
 
 ```bash
 ollama pull gemma4:26b
-cd sample-agents/demo-agent-cs
-dotnet restore offline-agent-telemetry.slnx
-dotnet build src/DemoAgent -c Release
+cd sample-agents/demo-agent-cs-maf
+dotnet restore DemoAgent.Maf.slnx
+dotnet build src/DemoAgent.Maf -c Release
 ```
 
 Install an Ollama version supporting Gemma 4 and review the model license.
@@ -57,7 +57,7 @@ Point OTLP at a **local or site-network** collector, not a cloud endpoint:
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
-dotnet run --project src/DemoAgent -c Release --no-build --no-restore
+dotnet run --project src/DemoAgent.Maf -c Release --no-build --no-restore
 ```
 
 The normal run **never calls the model download API**. A missing model or
@@ -94,13 +94,13 @@ Run both variants; synthetic-content capture is always enabled for analysis:
 
 ```bash
 # Flawed recovery and unfiltered archive query
-dotnet run --project src/DemoAgent -c Release --no-build --no-restore
+dotnet run --project src/DemoAgent.Maf -c Release --no-build --no-restore
 
 # Healthy recovery and correctly scoped query
-dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --healthy
+dotnet run --project src/DemoAgent.Maf -c Release --no-build --no-restore -- --healthy
 
 # Override the default of 10 runs
-dotnet run --project src/DemoAgent -c Release --no-build --no-restore -- --runs 3
+dotnet run --project src/DemoAgent.Maf -c Release --no-build --no-restore -- --runs 3
 ```
 
 Both variants default to 10 sequential runs; `--runs <count>` accepts a positive
@@ -166,7 +166,7 @@ These are guardrails, not a token budget or an operational safety system.
 
 ## LangChain with Python
 
-The [Python sample](sample-agents/demo-agent-py/README.md) uses Python 3.15,
+The [Python sample](sample-agents/demo-agent-py-langchain/README.md) uses Python 3.15,
 uv, LangChain 1.5, `langchain-ollama`, and the same local `gemma4:26b` model to
 run the C# sample's paired maintenance-evidence scenario. Its default variant
 deliberately retries a nonretryable expired snapshot and drops archive filters;
@@ -177,7 +177,7 @@ capture is always enabled for this sample.
 
 ## Genkit with Go
 
-The [Go sample](sample-agents/demo-agent-go/README.md) runs the same paired
+The [Go sample](sample-agents/demo-agent-go-genkit/README.md) runs the same paired
 scenario with Genkit, Ollama and Gemma 4, and exports detailed traces over OTLP.
 
 ## Google ADK with Go

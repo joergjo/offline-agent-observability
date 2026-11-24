@@ -11,8 +11,8 @@ version of Ollama that supports Gemma 4, then prepare the model and build:
 
 ```sh
 ollama pull gemma4:26b
-cd sample-agents/demo-agent-go
-go build -o demo-agent-go .
+cd sample-agents/demo-agent-go-genkit
+go build -o demo-agent-go-genkit .
 ```
 
 Allow enough RAM and disk for the 26B model. On the disconnected machine, keep
@@ -21,9 +21,9 @@ pulls models. For offline-only Ollama operation, set `OLLAMA_NO_CLOUD=1` when
 starting the server.
 
 ```sh
-./demo-agent-go                         # intentionally flawed
-./demo-agent-go --healthy               # healthy control
-./demo-agent-go --runs 3                # override the default of 10 runs
+./demo-agent-go-genkit                  # intentionally flawed
+./demo-agent-go-genkit --healthy        # healthy control
+./demo-agent-go-genkit --runs 3         # override the default of 10 runs
 ```
 
 Both variants default to 10 sequential runs. `--runs <count>` accepts a positive
