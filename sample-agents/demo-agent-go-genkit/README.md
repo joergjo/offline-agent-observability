@@ -44,8 +44,12 @@ outcome, not a span error. Both variants stop if the model fails to call the
 required tool or does not return a brief. Each run has a ten-minute deadline;
 a failed run stops the batch, and Ctrl+C cancels the entire batch.
 
-The agent prints the trace ID and exports the scenario, Genkit model rounds
-and local tool spans under `example.demoagent.go`. Compare the `demo.*` counts
+The agent prints the trace ID and exports one manually instrumented `INTERNAL`
+root span per run named `invoke_agent <agent-name>`, with
+`gen_ai.operation.name=invoke_agent`, variant-specific agent identity and the
+scenario counters. It encloses the existing Genkit model rounds and tool spans
+under `example.demoagent.go`; the policy-constrained execution is unchanged.
+Compare the `demo.*` counts
 and `gen_ai.usage.*` token counts reported by Ollama. The default target is
 `http://localhost:4317` (OTLP/gRPC); the base Compose collector writes traces
 to `file-exporter/out.log`. For an HTTP/protobuf receiver, set

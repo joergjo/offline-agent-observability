@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func TestRunBatch(t *testing.T) {
@@ -191,15 +192,45 @@ func TestScenario(t *testing.T) {
 			spans := recorder.Ended()
 			root := spans[len(spans)-1]
 			rootAttrs := attribute.NewSet(root.Attributes()...)
+			if root.Name() != "invoke_agent MiningMaintenanceAgent-go-genkit-"+tt.name {
+				t.Errorf("unexpected invocation span name %q", root.Name())
+			}
+			if root.SpanKind() != trace.SpanKindInternal || root.Parent().IsValid() {
+				t.Errorf("expected INTERNAL root span, got kind %s and parent %v", root.SpanKind(), root.Parent())
+			}
 			if name, _ := rootAttrs.Value("gen_ai.agent.name"); name.AsString() != "MiningMaintenanceAgent-go-genkit-"+tt.name {
 				t.Errorf("unexpected agent name %q", name.AsString())
 			}
 			if id, _ := rootAttrs.Value("gen_ai.agent.id"); id.AsString() != "urn:demo:agent:mining-maintenance:go:genkit:"+tt.name {
 				t.Errorf("unexpected agent ID %q", id.AsString())
 			}
+			parents := make(map[trace.SpanID]trace.SpanID, len(spans))
+			invocations := 0
+			for _, span := range spans {
+				parents[span.SpanContext().SpanID()] = span.Parent().SpanID()
+				attrs := attribute.NewSet(span.Attributes()...)
+				if operation, _ := attrs.Value("gen_ai.operation.name"); operation.AsString() == "invoke_agent" {
+					invocations++
+					if span.SpanContext().SpanID() != root.SpanContext().SpanID() {
+						t.Errorf("invoke_agent operation is not on the root span")
+					}
+				}
+			}
+			if invocations != 1 {
+				t.Errorf("got %d invocation spans, want exactly one", invocations)
+			}
 			expiredSpans, toolSpans := 0, 0
 			var modelContent, genkitToolIO bool
 			for _, span := range spans {
+				if span.SpanContext().SpanID() != root.SpanContext().SpanID() {
+					parent := span.Parent().SpanID()
+					for hops := 0; parent.IsValid() && parent != root.SpanContext().SpanID() && hops < len(spans); hops++ {
+						parent = parents[parent]
+					}
+					if span.SpanContext().TraceID() != root.SpanContext().TraceID() || parent != root.SpanContext().SpanID() {
+						t.Errorf("%s is not a descendant of the invocation span", span.Name())
+					}
+				}
 				attrs := attribute.NewSet(span.Attributes()...)
 				if strings.HasPrefix(span.Name(), "chat ") {
 					input, _ := attrs.Value("gen_ai.input.messages")
