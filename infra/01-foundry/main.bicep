@@ -111,7 +111,6 @@ module projectFoundryRole './modules/project-foundry-role.bicep' = {
   params: {
     accountName: foundry.outputs.accountName
     projectPrincipalId: foundry.outputs.projectPrincipalId
-    deployerPrincipalId: deployer().objectId
   }
 }
 

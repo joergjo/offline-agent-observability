@@ -14,9 +14,7 @@ findings, or deleting monitors.
   larger models generally provide better insight quality. The deployment name,
   not necessarily the model catalog name, is used below.
 - The calling identity needs Foundry User on the project or parent resource
-  and appropriate telemetry query permissions. The `01-foundry` template
-  assigns Foundry User on the parent resource to the user deploying it;
-  other callers need their own role assignments.
+  and appropriate telemetry query permissions.
 - The **project managed identity**, independently of the caller, needs model
   deployment-read/inference access and telemetry query access. The
   [`01-foundry` deployment](../../infra/01-foundry/README.md) grants it
