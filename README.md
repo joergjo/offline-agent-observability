@@ -45,13 +45,21 @@ TODO: How does it work?
 
 ### Cloud backend
 
-The current development setup in [`infra/03-development/`](infra/03-development/)
-deploys the collector and monitoring infrastructure without Microsoft Foundry.
-[`main.bicep`](infra/03-development/main.bicep) wires together the modules in
-[`modules/`](infra/03-development/modules/): `storage.bicep` owns the storage account,
+Two deployment setups are available:
+
+- [`02-collector-only`](infra/02-collector-only/) deploys the replay collector,
+  ACA environment, storage, and a Log Analytics workspace for ACA logs. It uses
+  an existing Application Insights destination and creates no Foundry,
+  Application Insights, Azure Monitor workspace, or data collection rule.
+- [`03-development`](infra/03-development/) additionally creates Application
+  Insights and its monitoring resources, without Foundry.
+
+Both entry points reuse [`infra/modules/`](infra/modules/):
+`storage.bicep` owns the storage account,
 file share, and storage role assignment; `collector.bicep` owns the Container
-App, environment, diagnostics, and environment storage mounts; `monitor.bicep`
-owns the monitoring resources. The deployment parameters and outputs are unchanged.
+App, environment, diagnostics, and environment storage mounts. Development's
+[`monitor.bicep`](infra/03-development/modules/monitor.bicep) owns its monitoring
+resources. The development deployment parameters and outputs are unchanged.
 
 The Azure Container Apps collector uses its system-assigned managed identity to
 publish traces. Use `deploy.sh` or `deploy.ps1` to deploy the infrastructure
@@ -61,6 +69,29 @@ assign the role directly after Bicep completes because the managed resource
 group blocks nested ARM deployments. The deployer needs permission to assign
 the role at the rule's scope. The collector uses the OTLP traces endpoint
 returned by Application Insights.
+
+For **collector-only**, copy `infra/02-collector-only/template.bicepparam` to
+`infra/02-collector-only/replay.bicepparam` and replace the synthetic placeholders.
+The main module requires `namePrefix`, `tracesEndpoint` (the full HTTPS URL from
+the existing Application Insights `OTLPTracesEndpoint`), and
+`existingDataCollectionRuleResourceId` (its `DataCollectionRuleResourceId`).
+The endpoint and DCR must belong to the same existing destination. That
+destination must already have managed OTLP ingestion enabled; the collector
+setup does not configure it. The new Log Analytics workspace receives ACA logs,
+not the replayed agent traces. The deployer needs role-assignment permission on
+the existing DCR, even when it is outside the collector's resource group.
+
+Run from the repository root:
+
+```bash
+bash ./deploy.sh offline-replay ./infra/02-collector-only/replay.bicepparam westeurope
+```
+
+```powershell
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector-only/replay.bicepparam -Location westeurope
+```
+
+For **development**:
 
 Copy `infra/03-development/template.bicepparam` to
 `infra/03-development/replay.bicepparam` and edit the values. Run either

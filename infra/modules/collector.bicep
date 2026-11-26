@@ -8,7 +8,7 @@ param workspaceId string
 param traceEndpoint string
 
 var collectorImage = 'otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea'
-var collectorConfig = loadTextContent('../../../config/collector.aca.yaml')
+var collectorConfig = loadTextContent('../../config/collector.aca.yaml')
 
 resource storageAccount 'Microsoft.Storage/storageAccounts@2026-09-01' existing = {
   name: storageAccountName

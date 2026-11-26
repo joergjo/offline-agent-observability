@@ -6,9 +6,15 @@ Deploys the IaC selected by a Bicep parameter file and grants collector access.
 Path to an existing .bicepparam file. For development, copy
 infra/03-development/template.bicepparam to infra/03-development/replay.bicepparam
 and edit the values before deploying.
+For collector-only, copy infra/02-collector-only/template.bicepparam to
+infra/02-collector-only/replay.bicepparam and supply the existing traces endpoint
+and DCR resource ID.
 .EXAMPLE
 ./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/03-development/replay.bicepparam -Location westeurope
 Run from the repository root to deploy the development setup without Foundry.
+.EXAMPLE
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector-only/replay.bicepparam -Location westeurope
+Run from the repository root to deploy the collector against an existing destination.
 #>
 param(
     [Parameter(Mandatory)]

@@ -15,7 +15,7 @@ module monitor './modules/monitor.bicep' = {
   }
 }
 
-module storage './modules/storage.bicep' = {
+module storage '../modules/storage.bicep' = {
   name: '${namePrefix}-storage'
   params: {
     namePrefix: namePrefix
@@ -24,7 +24,7 @@ module storage './modules/storage.bicep' = {
   }
 }
 
-module collector './modules/collector.bicep' = {
+module collector '../modules/collector.bicep' = {
   name: '${namePrefix}-collector'
   params: {
     namePrefix: namePrefix
