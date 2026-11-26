@@ -81,7 +81,9 @@ module assigns file-data permissions to the deployer's user principal.
 For **Foundry + collector**, copy `infra/01-foundry/template.bicepparam` to
 `infra/01-foundry/replay.bicepparam`. Configure its required `location`, model
 availability/quota, and stable `deploymentSeed`; normally match `location` to
-the resource-group location passed below.
+the resource-group location passed below. `namePrefix` is shared by all newly
+created top-level resources, normalized and length-limited for Storage. The first
+Foundry project defaults to `offline-agents`, independently of the prefix.
 
 ```bash
 ./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam westeurope
@@ -102,6 +104,8 @@ For **collector-only**, copy `infra/02-collector/template.bicepparam` to
 The main module requires `namePrefix`, `tracesEndpoint` (the full HTTPS URL from
 the existing Application Insights `OTLPTracesEndpoint`), and
 `existingDataCollectionRuleResourceId` (its `DataCollectionRuleResourceId`).
+An optional `storageAccountName` lets the full scenario supply its prefixed
+replay account name; leave it unset to retain standalone Storage naming.
 The endpoint and DCR must belong to the same existing destination. That
 destination must already have managed OTLP ingestion enabled; the collector
 setup does not configure it. Use the [enable-OTLP tools](tools/enable-otlp/README.md)

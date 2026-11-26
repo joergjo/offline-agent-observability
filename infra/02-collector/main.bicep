@@ -13,6 +13,10 @@ param tracesEndpoint string
 @minLength(1)
 param existingDataCollectionRuleResourceId string
 
+@description('Optional new collector Storage account name supplied by 01-foundry. Empty preserves the standalone naming scheme.')
+@maxLength(24)
+param storageAccountName string = ''
+
 var location = resourceGroup().location
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2026-03-01' = {
@@ -32,6 +36,7 @@ module storage '../modules/storage.bicep' = {
     namePrefix: namePrefix
     location: location
     currentUserPrincipalId: deployer().objectId
+    storageAccountName: storageAccountName
   }
 }
 

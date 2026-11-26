@@ -94,6 +94,10 @@ if ($outputs.Contains('collectorNamePrefix')) {
     if ($destinationRule -notlike '/subscriptions/*') {
         throw 'Invalid DCR resource ID.'
     }
+    $storageName = Get-OutputValue $outputs 'collectorStorageAccountName'
+    if ($storageName -cnotmatch '^[a-z0-9]{3,24}$') {
+        throw 'Invalid collector Storage account name.'
+    }
     $foundryOutputs = $outputs
 
     [Console]::Error.WriteLine('Deploying collector against the Foundry monitoring destination...')
@@ -102,13 +106,16 @@ if ($outputs.Contains('collectorNamePrefix')) {
         '--resource-group', $ResourceGroup, '--name', "${prefix}-collector-deployment"
         '--template-file', (Join-Path $PSScriptRoot 'infra/02-collector/main.bicep')
         '--parameters', "namePrefix=$prefix", "tracesEndpoint=$endpoint",
-            "existingDataCollectionRuleResourceId=$destinationRule"
+            "existingDataCollectionRuleResourceId=$destinationRule", "storageAccountName=$storageName"
         '--query', 'properties.outputs', '--output', 'json'
     )
     $outputs = Read-Outputs (Invoke-Azure $azArgs)
     if ((Get-OutputValue $outputs 'traceEndpoint') -cne $endpoint -or
         (Get-OutputValue $outputs 'dataCollectionRuleResourceId') -cne $destinationRule) {
         throw 'Collector outputs do not match the Foundry monitoring destination.'
+    }
+    if ((Get-OutputValue $outputs 'storageAccountName') -cne $storageName) {
+        throw 'Collector Storage account does not match the Foundry naming contract.'
     }
     foreach ($key in $outputs.Keys) {
         $foundryOutputs[$key] = $outputs[$key]

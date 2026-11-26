@@ -49,6 +49,8 @@ if jq -e 'has("collectorNamePrefix")' >/dev/null <<< "$outputs"; then
     [[ $endpoint == https://* ]] || fail "Invalid HTTPS traces endpoint."
     destination_rule=$(get_output dataCollectionRuleResourceId)
     [[ $destination_rule == /subscriptions/* ]] || fail "Invalid DCR resource ID."
+    storage_name=$(get_output collectorStorageAccountName)
+    [[ $storage_name =~ ^[a-z0-9]{3,24}$ ]] || fail "Invalid collector Storage account name."
     foundry_outputs=$outputs
 
     echo "Deploying collector against the Foundry monitoring destination..." >&2
@@ -57,11 +59,14 @@ if jq -e 'has("collectorNamePrefix")' >/dev/null <<< "$outputs"; then
         --template-file "$repo_dir/infra/02-collector/main.bicep" \
         --parameters "namePrefix=$prefix" "tracesEndpoint=$endpoint" \
             "existingDataCollectionRuleResourceId=$destination_rule" \
+            "storageAccountName=$storage_name" \
         --query properties.outputs --output json)
     check_outputs
     [[ $(get_output traceEndpoint) == "$endpoint" &&
         $(get_output dataCollectionRuleResourceId) == "$destination_rule" ]] \
         || fail "Collector outputs do not match the Foundry monitoring destination."
+    [[ $(get_output storageAccountName) == "$storage_name" ]] \
+        || fail "Collector Storage account does not match the Foundry naming contract."
     outputs=$(jq -n --argjson foundry "$foundry_outputs" --argjson collector "$outputs" \
         '$foundry * $collector')
 fi

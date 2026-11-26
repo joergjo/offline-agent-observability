@@ -4,6 +4,10 @@ param namePrefix string
 param location string
 param currentUserPrincipalId string
 
+@description('Optional new Storage account name. Empty preserves the standalone/development naming scheme.')
+@maxLength(24)
+param storageAccountName string = ''
+
 var shareName = 'replay'
 var storageFileDataPrivilegedContributorRoleId = subscriptionResourceId(
   'Microsoft.Authorization/roleDefinitions',
@@ -11,7 +15,7 @@ var storageFileDataPrivilegedContributorRoleId = subscriptionResourceId(
 )
 
 resource storageAccount 'Microsoft.Storage/storageAccounts@2026-09-01' = {
-  name: 'otr${uniqueString(resourceGroup().id, namePrefix)}'
+  name: empty(storageAccountName) ? 'otr${uniqueString(resourceGroup().id, namePrefix)}' : storageAccountName
   location: location
   kind: 'StorageV2'
   sku: {

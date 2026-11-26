@@ -1,6 +1,6 @@
 targetScope = 'resourceGroup'
 
-@description('Collector name prefix: 2-22 lowercase letters, digits and nonconsecutive hyphens; start with a letter and end with a letter or digit.')
+@description('Common resource name prefix: 2-22 lowercase letters, digits and nonconsecutive hyphens; start with a letter and end with a letter or digit. Storage removes hyphens and takes at most 17 prefix characters.')
 @minLength(2)
 @maxLength(22)
 param namePrefix string
@@ -9,12 +9,10 @@ param namePrefix string
 @minLength(1)
 param deploymentSeed string = 'v1'
 
-@description('Foundry account name prefix; the sample appends a stable four-character suffix.')
-@maxLength(9)
-param aiServices string = 'foundry'
-param firstProjectName string = 'project'
+@description('First Foundry project name, independent of namePrefix and without a uniqueness suffix.')
+param firstProjectName string = 'offline-agents'
 param projectDescription string = 'Offline agent telemetry replay'
-param displayName string = 'Offline agent observability'
+param displayName string = firstProjectName
 
 param modelName string = 'gpt-4.1'
 param modelFormat string = 'OpenAI'
@@ -65,7 +63,7 @@ module foundry './vendor/standard-agent-setup/main.bicep' = {
   name: '${namePrefix}-foundry'
   params: {
     location: location
-    aiServices: aiServices
+    namePrefix: namePrefix
     firstProjectName: firstProjectName
     projectDescription: projectDescription
     displayName: displayName
@@ -119,3 +117,4 @@ output applicationInsightsLogAnalyticsWorkspaceResourceId string = monitor.outpu
 output traceEndpoint string = monitor.outputs.traceEndpoint
 output dataCollectionRuleResourceId string = monitor.outputs.dataCollectionRuleResourceId
 output collectorNamePrefix string = namePrefix
+output collectorStorageAccountName string = foundry.outputs.collectorStorageAccountName

@@ -13,7 +13,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SUBSCRIPTION = "11111111-1111-1111-1111-111111111111"
-ACCOUNT = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/offline-full/providers/Microsoft.CognitiveServices/accounts/foundry1234"
+ACCOUNT = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/offline-full/providers/Microsoft.CognitiveServices/accounts/offline-replay-foundry-1234"
 DCR = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/managed-monitor/providers/Microsoft.Insights/dataCollectionRules/traces"
 ENDPOINT = "https://example.monitor.azure.com/otlp/v1/traces"
 PRINCIPAL = "22222222-2222-2222-2222-222222222222"
@@ -25,9 +25,10 @@ def outputs(**values):
 
 FOUNDRY = outputs(
     foundryAccountResourceId=ACCOUNT,
-    foundryProjectResourceId=ACCOUNT + "/projects/project1234",
+    foundryProjectResourceId=ACCOUNT + "/projects/offline-agents",
     applicationInsightsName="offline-foundry-appi",
     collectorNamePrefix="offline-replay",
+    collectorStorageAccountName="offlinereplayrpl1234",
     traceEndpoint=ENDPOINT,
     dataCollectionRuleResourceId=DCR,
 )
@@ -40,6 +41,7 @@ COLLECTOR = outputs(
     traceEndpoint=ENDPOINT,
     dataCollectionRuleResourceId=DCR,
 )
+FOUNDRY_COLLECTOR = {**COLLECTOR, **outputs(storageAccountName="offlinereplayrpl1234")}
 MOCK_AZ = """#!/bin/sh
 set -eu
 dir=$MOCK_AZ_DIR
@@ -130,9 +132,9 @@ class DeploymentBehavior:
         self.assertTrue(all("delete" not in call for call in calls))
 
     def test_full_reuses_collector_and_merges_outputs(self):
-        result, calls, template = self.run_script(["", FOUNDRY, COLLECTOR, ""])
+        result, calls, template = self.run_script(["", FOUNDRY, FOUNDRY_COLLECTOR, ""])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout), {**FOUNDRY, **COLLECTOR})
+        self.assertEqual(json.loads(result.stdout), {**FOUNDRY, **FOUNDRY_COLLECTOR})
         self.assertEqual(len(calls), 4)
         self.assertEqual(calls[0][:2], ["group", "create"])
         self.assertEqual(calls[1][:3], ["deployment", "group", "create"])
@@ -143,6 +145,7 @@ class DeploymentBehavior:
         self.assertIn("namePrefix=offline-replay", calls[2])
         self.assertIn("tracesEndpoint=" + ENDPOINT, calls[2])
         self.assertIn("existingDataCollectionRuleResourceId=" + DCR, calls[2])
+        self.assertIn("storageAccountName=offlinereplayrpl1234", calls[2])
         self.assertEqual(calls[3][:3], ["role", "assignment", "create"])
         self.assertEqual(calls[3][calls[3].index("--scope") + 1], DCR)
         self.assertEqual(calls[3][calls[3].index("--assignee-object-id") + 1], PRINCIPAL)
@@ -162,7 +165,7 @@ class DeploymentBehavior:
 
     def test_no_later_stage_after_cli_failure(self):
         for responses in ([(42, "")], ["", (42, "")],
-                          ["", FOUNDRY, (42, "")], ["", FOUNDRY, COLLECTOR, (42, "")]):
+                          ["", FOUNDRY, (42, "")], ["", FOUNDRY, FOUNDRY_COLLECTOR, (42, "")]):
             with self.subTest(stage=len(responses)):
                 result, calls, _ = self.run_script(responses)
                 self.assert_failed(result, calls, len(responses))
@@ -173,7 +176,10 @@ class DeploymentBehavior:
                             ("dataCollectionRuleResourceId", ""),
                             ("foundryAccountResourceId", "/invalid"),
                             ("collectorNamePrefix", "bad--prefix"),
-                            ("collectorNamePrefix", "BadPrefix")):
+                            ("collectorNamePrefix", "BadPrefix"),
+                            ("collectorStorageAccountName", ""),
+                            ("collectorStorageAccountName", "bad-name"),
+                            ("collectorStorageAccountName", "x" * 25)):
             with self.subTest(name=name, value=value):
                 response = copy.deepcopy(FOUNDRY)
                 response[name]["value"] = value
@@ -183,9 +189,10 @@ class DeploymentBehavior:
     def test_bad_collector_destination_or_missing_principal_blocks_role(self):
         for name, value in (("traceEndpoint", ENDPOINT + "/other"),
                             ("dataCollectionRuleResourceId", DCR + "-other"),
-                            ("collectorPrincipalId", ""), ("collectorPrincipalId", "None")):
+                            ("collectorPrincipalId", ""), ("collectorPrincipalId", "None"),
+                            ("storageAccountName", "otrsynthetic")):
             with self.subTest(name=name):
-                response = copy.deepcopy(COLLECTOR)
+                response = copy.deepcopy(FOUNDRY_COLLECTOR)
                 response[name]["value"] = value
                 result, calls, _ = self.run_script(["", FOUNDRY, response])
                 self.assert_failed(result, calls, 3)

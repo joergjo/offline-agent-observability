@@ -29,18 +29,19 @@
 @description('The Azure region where your AI Foundry resource and project will be created.')
 param location string = 'eastus'
 
-@maxLength(9)
-@description('The name of the Azure AI Foundry resource.')
-param aiServices string = 'foundy'
+@minLength(2)
+@maxLength(22)
+@description('Common name prefix for newly created resources.')
+param namePrefix string = 'foundry'
 
 @description('Name for your project resource.')
-param firstProjectName string = 'project'
+param firstProjectName string = 'offline-agents'
 
 @description('This project will be a sub-resource of your account')
 param projectDescription string = 'some description'
 
 @description('The display name of the project')
-param displayName string = 'project'
+param displayName string = firstProjectName
 
 // Model deployment parameters
 @description('The name of the model you want to deploy')
@@ -74,18 +75,19 @@ param accountCapHost string = 'caphostacc'
 @description('Deploy a Log Analytics workspace + Application Insights, connect them to the Foundry account, and grant the project managed identity read access so evaluation can read agent traces (incl. GenAI content). Adds resources/cost. Default true.')
 param deployApplicationInsights bool = true
 
-// Create a short, unique suffix, that will be unique to each resource group
+// Include the full prefix so truncated Storage prefixes still get distinct suffixes.
 param deploymentTimestamp string = utcNow('yyyyMMddHHmmss')
-var uniqueSuffix = substring(uniqueString('${resourceGroup().id}-${deploymentTimestamp}'), 0, 4)
-var accountName = toLower('${aiServices}${uniqueSuffix}')
-var projectName = toLower('${firstProjectName}${uniqueSuffix}')
+var resourcePrefix = toLower(namePrefix)
+var uniqueSuffix = substring(uniqueString(resourceGroup().id, resourcePrefix, deploymentTimestamp), 0, 4)
+var storagePrefix = take(replace(resourcePrefix, '-', ''), 17)
+var accountName = '${resourcePrefix}-foundry-${uniqueSuffix}'
+var projectName = toLower(firstProjectName)
 
-
-var cosmosDBName = toLower('${uniqueSuffix}cosmosdb')
-var aiSearchName = toLower('${uniqueSuffix}search')
-var azureStorageName = toLower('${uniqueSuffix}storage')
-var appInsightsName = toLower('${uniqueSuffix}appinsights')
-var logAnalyticsName = toLower('${uniqueSuffix}loganalytics')
+var cosmosDBName = '${resourcePrefix}-cosmos-${uniqueSuffix}'
+var aiSearchName = '${resourcePrefix}-search-${uniqueSuffix}'
+var azureStorageName = '${storagePrefix}agt${uniqueSuffix}'
+var appInsightsName = '${resourcePrefix}-appi-${uniqueSuffix}'
+var logAnalyticsName = '${resourcePrefix}-law-${uniqueSuffix}'
 
 // Check if existing resources have been passed in
 var storagePassedIn = azureStorageAccountResourceId != ''
@@ -303,3 +305,4 @@ output accountName string = aiAccount.outputs.accountName
 output accountId string = aiAccount.outputs.accountID
 output projectId string = aiProject.outputs.projectId
 output projectPrincipalId string = aiProject.outputs.projectPrincipalId
+output collectorStorageAccountName string = '${storagePrefix}rpl${uniqueSuffix}'

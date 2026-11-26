@@ -3,9 +3,9 @@
 The root deployment scripts compose the complete Standard Agent Setup with the
 existing replay collector. They deploy this scenario's Foundry/monitoring stage,
 then deploy [`02-collector`](../02-collector/main.bicep) with the returned endpoint,
-DCR, and collector prefix, and grant the collector Monitoring Metrics Publisher
-on that DCR. This does not call the standalone enable-OTLP tools or PATCH App
-Insights from a script.
+DCR, collector prefix, and collector Storage name, and grant the collector
+Monitoring Metrics Publisher on that DCR. This does not call the standalone
+enable-OTLP tools or PATCH App Insights from a script.
 
 ## Deploy
 
@@ -37,10 +37,38 @@ SKU, and capacity. The sample defaults to GPT-4.1, version `2025-04-14`,
 availability or quota.
 
 Keep `deploymentSeed` unchanged on reruns. It replaces the upstream timestamp
-input, stabilizing its resource-group-specific name suffix. Changing the seed
-selects new Foundry/dependency names; it does not delete old resources.
-`namePrefix` independently controls monitoring and collector names. The sample's
-`aiServices` account prefix is limited to nine characters.
+input. The stable four-character suffix derives from the resource group ID, full
+`namePrefix`, and seed, including the full prefix even when Storage truncates it.
+Changing the prefix or seed selects new Foundry/dependency and replay Storage
+names; it does not delete old resources.
+
+`namePrefix` is the common naming root for all newly created top-level
+infrastructure resources. Use 2-22 lowercase letters, digits, and nonconsecutive
+hyphens, starting with a letter and ending with a letter or digit.
+
+| Resource | Name |
+| --- | --- |
+| Foundry account | `${namePrefix}-foundry-${suffix}` |
+| Cosmos DB / AI Search | `${namePrefix}-cosmos-${suffix}` / `${namePrefix}-search-${suffix}` |
+| Agent / replay Storage | `${storagePrefix}agt${suffix}` / `${storagePrefix}rpl${suffix}` |
+| First Foundry project | `offline-agents` by default, independently configurable |
+
+`storagePrefix` is `namePrefix` with hyphens removed, truncated to 17 characters.
+The three-character purpose code and four-character suffix keep each Storage
+account within Azure's 24-character lowercase-alphanumeric limit. Monitoring
+and ACA resources retain their `${namePrefix}-...` names.
+
+The first project's actual name has no prefix or uniqueness suffix. Its display
+name defaults to `firstProjectName`, with an optional `displayName` override.
+Existing resources supplied by ID are reused without renaming. Scoped child
+names, deployment records, GUID role assignments, and platform-generated
+resources are not subject to the common top-level prefix convention.
+
+**Existing deployments:** remove `aiServices` from older parameter files; it is
+replaced by the shared `namePrefix`. The corrected naming and project default
+select new Foundry/dependency/Storage resources rather than renaming old ones.
+An existing collector can switch to a new, empty replay share. Old resources and
+data remain; no data is migrated or copied automatically.
 
 The wrapper also accepts project description/display name, capability-host names,
 and existing Cosmos DB, Search, and agent Storage resource IDs. Those optional
@@ -102,9 +130,11 @@ revision `17cd7b5b39412c4afb6f5805fd6ecd7f6ee12629`.
 Its [MIT license](vendor/standard-agent-setup/LICENSE) and README are retained.
 Generated `azuredeploy.json` is not vendored; the Bicep source is compiled locally.
 
-The only source change in the vendored tree is four top-level composition
-outputs in `main.bicep`: account name/ID and project ID/principal ID. All 13 child
-modules are unchanged. The wrapper passes `deployApplicationInsights=false` and
+Only `main.bicep` differs from upstream: it uses the common prefix and stable
+prefix-aware suffix, normalizes Storage names, keeps the project name independent
+(default `offline-agents`), and adds composition outputs for account name/ID,
+project ID/principal ID, and the replay Storage name. All 13 child modules are
+unchanged. The wrapper passes `deployApplicationInsights=false` and
 `deploymentTimestamp=deploymentSeed`; the monitoring/connection integration is
 outside the vendored tree.
 
@@ -119,8 +149,14 @@ deploy successfully in a specific subscription.
 az bicep build --file infra/01-foundry/main.bicep --stdout
 az bicep build-params --file infra/01-foundry/template.bicepparam --stdout
 python3 -B -m unittest discover -s tests -p test_deploy.py
+python3 -B -m unittest discover -s tests -p test_infra_naming.py
 shellcheck deploy.sh
 ```
+
+Naming tests compile all three entry points and evaluate their naming bindings
+with offline scope/hash stubs; they check prefix propagation, service limits,
+project defaults, and preserved standalone Storage names. They do not reproduce
+Azure's exact `uniqueString` hash.
 
 The script tests mock Azure CLI and never deploy resources. To exercise PowerShell
 without a host installation, use the isolated runtime documented in the
