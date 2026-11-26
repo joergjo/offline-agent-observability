@@ -37,6 +37,8 @@ resource applicationInsights 'Microsoft.Insights/components@2020-02-02' = {
 }
 
 output applicationInsightsName string = applicationInsights.name
+output applicationInsightsResourceId string = applicationInsights.id
+output azureMonitorWorkspaceResourceId string = monitorWorkspace.id
 output workspaceId string = logAnalytics.id
 output workspaceName string = logAnalytics.name
 #disable-next-line BCP053

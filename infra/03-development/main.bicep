@@ -7,7 +7,7 @@ param namePrefix string
 
 var location = resourceGroup().location
 
-module monitor './modules/monitor.bicep' = {
+module monitor '../modules/monitor.bicep' = {
   name: '${namePrefix}-monitor'
   params: {
     namePrefix: namePrefix

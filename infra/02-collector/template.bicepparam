@@ -1,7 +1,7 @@
-// Copy this file to infra/02-collector-only/replay.bicepparam and edit the values.
+// Copy this file to infra/02-collector/replay.bicepparam and edit the values.
 // From the repository root, run:
-// bash ./deploy.sh <resource-group> ./infra/02-collector-only/replay.bicepparam <location>
-// or ./deploy.ps1 -ResourceGroup <resource-group> -ParametersFile ./infra/02-collector-only/replay.bicepparam -Location <location>
+// ./deploy.sh <resource-group> ./infra/02-collector/replay.bicepparam <location>
+// or ./deploy.ps1 -ResourceGroup <resource-group> -ParametersFile ./infra/02-collector/replay.bicepparam -Location <location>
 using './main.bicep'
 
 // Required. Prefix for the Azure resource names. Use 2-22 lowercase letters,

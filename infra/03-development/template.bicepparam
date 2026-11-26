@@ -1,6 +1,6 @@
 // Copy this file to infra/03-development/replay.bicepparam and edit the values.
 // From the repository root, run:
-// bash ./deploy.sh <resource-group> ./infra/03-development/replay.bicepparam <location>
+// ./deploy.sh <resource-group> ./infra/03-development/replay.bicepparam <location>
 // or ./deploy.ps1 -ResourceGroup <resource-group> -ParametersFile ./infra/03-development/replay.bicepparam -Location <location>
 using './main.bicep'
 

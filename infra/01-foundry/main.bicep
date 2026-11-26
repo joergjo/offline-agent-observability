@@ -1,0 +1,121 @@
+targetScope = 'resourceGroup'
+
+@description('Collector name prefix: 2-22 lowercase letters, digits and nonconsecutive hyphens; start with a letter and end with a letter or digit.')
+@minLength(2)
+@maxLength(22)
+param namePrefix string
+
+@description('Stable naming seed for the Foundry resources. Keep unchanged on redeployment; changing it creates new resource names.')
+@minLength(1)
+param deploymentSeed string = 'v1'
+
+@description('Foundry account name prefix; the sample appends a stable four-character suffix.')
+@maxLength(9)
+param aiServices string = 'foundry'
+param firstProjectName string = 'project'
+param projectDescription string = 'Offline agent telemetry replay'
+param displayName string = 'Offline agent observability'
+
+param modelName string = 'gpt-4.1'
+param modelFormat string = 'OpenAI'
+param modelVersion string = '2025-04-14'
+param modelSkuName string = 'GlobalStandard'
+param modelCapacity int = 40
+
+@description('Optional existing AI Search service ARM resource ID.')
+param aiSearchResourceId string = ''
+@description('Optional existing Foundry agent Storage account ARM resource ID; separate from collector Azure Files.')
+param azureStorageAccountResourceId string = ''
+@description('Optional existing Cosmos DB account ARM resource ID.')
+param azureCosmosDBAccountResourceId string = ''
+
+param projectCapHost string = 'caphostproj'
+param accountCapHost string = 'caphostacc'
+
+@description('Foundry and monitoring region. Allowed regions match the pinned sample; normally use the resource group location.')
+@allowed([
+  'australiaeast'
+  'canadaeast'
+  'eastus'
+  'eastus2'
+  'francecentral'
+  'japaneast'
+  'koreacentral'
+  'norwayeast'
+  'polandcentral'
+  'southindia'
+  'swedencentral'
+  'switzerlandnorth'
+  'uaenorth'
+  'uksouth'
+  'westus'
+  'westus2'
+  'westus3'
+  'westeurope'
+  'southeastasia'
+  'brazilsouth'
+  'germanywestcentral'
+  'italynorth'
+  'southafricanorth'
+  'southcentralus'
+])
+param location string
+
+module foundry './vendor/standard-agent-setup/main.bicep' = {
+  name: '${namePrefix}-foundry'
+  params: {
+    location: location
+    aiServices: aiServices
+    firstProjectName: firstProjectName
+    projectDescription: projectDescription
+    displayName: displayName
+    modelName: modelName
+    modelFormat: modelFormat
+    modelVersion: modelVersion
+    modelSkuName: modelSkuName
+    modelCapacity: modelCapacity
+    aiSearchResourceId: aiSearchResourceId
+    azureStorageAccountResourceId: azureStorageAccountResourceId
+    azureCosmosDBAccountResourceId: azureCosmosDBAccountResourceId
+    projectCapHost: projectCapHost
+    accountCapHost: accountCapHost
+    deploymentTimestamp: deploymentSeed
+    deployApplicationInsights: false
+  }
+}
+
+module monitor '../modules/monitor.bicep' = {
+  name: '${namePrefix}-foundry-monitor'
+  params: {
+    namePrefix: '${namePrefix}-foundry'
+    location: location
+  }
+}
+
+module connection './modules/app-insights-connection.bicep' = {
+  name: '${namePrefix}-foundry-appinsights'
+  params: {
+    accountName: foundry.outputs.accountName
+    appInsightsName: monitor.outputs.applicationInsightsName
+  }
+}
+
+module telemetryReadRoles './vendor/standard-agent-setup/modules-standard/application-insights-role-assignment.bicep' = {
+  name: '${namePrefix}-foundry-telemetry-roles'
+  params: {
+    appInsightsName: monitor.outputs.applicationInsightsName
+    projectPrincipalId: foundry.outputs.projectPrincipalId
+  }
+}
+
+output foundryAccountName string = foundry.outputs.accountName
+output foundryAccountResourceId string = foundry.outputs.accountId
+output foundryProjectResourceId string = foundry.outputs.projectId
+output applicationInsightsName string = monitor.outputs.applicationInsightsName
+output applicationInsightsResourceId string = monitor.outputs.applicationInsightsResourceId
+output azureMonitorWorkspaceResourceId string = monitor.outputs.azureMonitorWorkspaceResourceId
+output applicationInsightsLogAnalyticsWorkspaceName string = monitor.outputs.workspaceName
+output applicationInsightsLogAnalyticsWorkspaceResourceId string = monitor.outputs.workspaceId
+output traceEndpoint string = monitor.outputs.traceEndpoint
+output dataCollectionRuleResourceId string = monitor.outputs.dataCollectionRuleResourceId
+output collectorNamePrefix string = namePrefix

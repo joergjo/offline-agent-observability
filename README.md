@@ -45,21 +45,25 @@ TODO: How does it work?
 
 ### Cloud backend
 
-Two deployment setups are available:
+Three deployment setups are available:
 
-- [`02-collector-only`](infra/02-collector-only/) deploys the replay collector,
+- [`01-foundry`](infra/01-foundry/README.md) deploys the complete pinned Foundry
+  Standard Agent Setup, OTLP-enabled Application Insights, and the replay
+  collector. The root scripts deploy Foundry/monitoring first, then reuse
+  `02-collector`.
+- [`02-collector`](infra/02-collector/) deploys the replay collector,
   ACA environment, storage, and a Log Analytics workspace for ACA logs. It uses
   an existing Application Insights destination and creates no Foundry,
   Application Insights, Azure Monitor workspace, or data collection rule.
 - [`03-development`](infra/03-development/) additionally creates Application
   Insights and its monitoring resources, without Foundry.
 
-Both entry points reuse [`infra/modules/`](infra/modules/):
+The scenarios reuse [`infra/modules/`](infra/modules/):
 `storage.bicep` owns the storage account,
 file share, and storage role assignment; `collector.bicep` owns the Container
-App, environment, diagnostics, and environment storage mounts. Development's
-[`monitor.bicep`](infra/03-development/modules/monitor.bicep) owns its monitoring
-resources. The development deployment parameters and outputs are unchanged.
+App, environment, diagnostics, and environment storage mounts. Shared
+[`monitor.bicep`](infra/modules/monitor.bicep) owns the Foundry/development
+monitoring resources. Development's resources and root outputs are unchanged.
 
 The Azure Container Apps collector uses its system-assigned managed identity to
 publish traces. Use `deploy.sh` or `deploy.ps1` to deploy the infrastructure
@@ -70,8 +74,31 @@ group blocks nested ARM deployments. The deployer needs permission to assign
 the role at the rule's scope. The collector uses the OTLP traces endpoint
 returned by Application Insights.
 
-For **collector-only**, copy `infra/02-collector-only/template.bicepparam` to
-`infra/02-collector-only/replay.bicepparam` and replace the synthetic placeholders.
+The deployment scripts require Azure CLI; Bash also requires `jq`, and
+PowerShell requires version 7.0 or later. Deploy as a user: the shared Storage
+module assigns file-data permissions to the deployer's user principal.
+
+For **Foundry + collector**, copy `infra/01-foundry/template.bicepparam` to
+`infra/01-foundry/replay.bicepparam`. Configure its required `location`, model
+availability/quota, and stable `deploymentSeed`; normally match `location` to
+the resource-group location passed below.
+
+```bash
+./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam westeurope
+```
+
+```powershell
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location westeurope
+```
+
+The sample also provisions Cosmos DB, AI Search, agent Storage, a model, and
+capability hosts, with corresponding costs and permissions. Read the
+[scenario guide](infra/01-foundry/README.md) before deploying. Managed OTLP is
+enabled by Bicep; this flow does not call the enable-OTLP tools. Deploying
+`01-foundry/main.bicep` alone creates only the Foundry/monitoring stage.
+
+For **collector-only**, copy `infra/02-collector/template.bicepparam` to
+`infra/02-collector/replay.bicepparam` and replace the synthetic placeholders.
 The main module requires `namePrefix`, `tracesEndpoint` (the full HTTPS URL from
 the existing Application Insights `OTLPTracesEndpoint`), and
 `existingDataCollectionRuleResourceId` (its `DataCollectionRuleResourceId`).
@@ -86,11 +113,11 @@ the existing DCR, even when it is outside the collector's resource group.
 Run from the repository root:
 
 ```bash
-./deploy.sh offline-replay ./infra/02-collector-only/replay.bicepparam westeurope
+./deploy.sh offline-replay ./infra/02-collector/replay.bicepparam westeurope
 ```
 
 ```powershell
-./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector-only/replay.bicepparam -Location westeurope
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector/replay.bicepparam -Location westeurope
 ```
 
 For **development**:

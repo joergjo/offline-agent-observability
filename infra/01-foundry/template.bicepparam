@@ -1,0 +1,25 @@
+// Copy to infra/01-foundry/replay.bicepparam and edit the values.
+// The root scripts deploy Foundry/monitoring, then reuse infra/02-collector.
+// ./deploy.sh <resource-group> ./infra/01-foundry/replay.bicepparam <location>
+// ./deploy.ps1 -ResourceGroup <resource-group> -ParametersFile ./infra/01-foundry/replay.bicepparam -Location <location>
+using './main.bicep'
+
+// Required. Collector prefix: 2-22 lowercase letters, digits and nonconsecutive
+// hyphens; start with a letter and end with a letter or digit.
+param namePrefix = 'offline-replay'
+
+// Required by the pinned sample's region constraints. Normally match the
+// resource-group location passed to the root deployment script.
+param location = 'westeurope'
+
+// Keep unchanged on reruns. Changing this selects new Foundry resource names.
+param deploymentSeed = 'v1'
+param aiServices = 'foundry'
+param firstProjectName = 'project'
+
+// Verify model availability and quota in the chosen resource-group region.
+param modelName = 'gpt-4.1'
+param modelFormat = 'OpenAI'
+param modelVersion = '2025-04-14'
+param modelSkuName = 'GlobalStandard'
+param modelCapacity = 40

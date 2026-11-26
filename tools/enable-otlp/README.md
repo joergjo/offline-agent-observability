@@ -57,7 +57,7 @@ stdout contains only the final JSON:
 ```
 
 Use `traceEndpoint` and `dataCollectionRuleResourceId` for the
-[`02-collector-only` parameters](../../infra/02-collector-only/template.bicepparam).
+[`02-collector` parameters](../../infra/02-collector/template.bicepparam).
 The tools do not assign DCR publishing permissions to the collector; the root
 deployment scripts handle that. Provisioned properties do not establish collector
 receipt, successful ingestion, query availability, or Foundry Insights findings.
