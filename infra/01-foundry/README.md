@@ -91,6 +91,14 @@ which may reside in a separate managed resource group. Resource providers must
 be registered. Deploy as a user: the existing shared Storage module assigns a
 file-data role to `deployer().objectId` with principal type `User`.
 
+The Foundry stage also assigns **Foundry User**
+(`53ca6127-db72-4b80-b1b0-d745d6d5456d`) to `deployer().objectId` on the parent
+Foundry account, granting the deploying user data-plane access to its projects.
+Existing project-identity role assignments remain unchanged. The caller must
+already have permission to create resources and role assignments; this grant
+does not bootstrap deployment permissions. It takes effect on deployment and
+may require time for Azure RBAC propagation.
+
 Storage and logs serve distinct purposes:
 
 - The sample's agent Storage holds agent-service data; collector Storage holds
@@ -135,8 +143,8 @@ prefix-aware suffix, normalizes Storage names, keeps the project name independen
 (default `offline-agents`), and adds composition outputs for account name/ID,
 project ID/principal ID, and the replay Storage name. All 13 child modules are
 unchanged. The wrapper passes `deployApplicationInsights=false` and
-`deploymentTimestamp=deploymentSeed`; the monitoring/connection integration is
-outside the vendored tree.
+`deploymentTimestamp=deploymentSeed`; the monitoring/connection integration and
+deploying-user role assignment are outside the vendored tree.
 
 Current Bicep reports the upstream project's `capabilityHostKind` property as a
 schema warning (BCP037). The sample's resource definition is retained. Compilation

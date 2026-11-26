@@ -23,6 +23,7 @@ class NamingExpressions:
             "resourceGroup": lambda: {"id": GROUP_ID, "location": "westeurope"},
             "deployer": lambda: {"objectId": "test-principal"},
             "resourceId": lambda kind, name: f"{GROUP_ID}/providers/{kind}/{name}",
+            "subscriptionResourceId": lambda kind, name: f"/subscriptions/test/providers/{kind}/{name}",
             "reference": lambda resource_id, version: self.references[resource_id],
             # Not Azure's hash: only its deterministic, lowercase/alphanumeric contract.
             "uniqueString": lambda *args: hashlib.sha256(
@@ -122,6 +123,32 @@ class InfrastructureNamingTests(unittest.TestCase):
         })
         module = module_with(outer.template, "deployApplicationInsights")
         return outer, module, outer.child(module)
+
+    def test_deploying_user_receives_foundry_user_on_parent_account(self):
+        for principal_id in ("11111111-1111-1111-1111-111111111111",
+                             "22222222-2222-2222-2222-222222222222"):
+            with self.subTest(principal=principal_id):
+                outer, foundry_module, foundry = self.foundry("offline-replay")
+                outer.functions["deployer"] = lambda: {"objectId": principal_id}
+                account = foundry.child(module_with(foundry.template, "modelName"))
+                account_name = resource_name(account, "Microsoft.CognitiveServices/accounts")
+                account_id = outer.functions["resourceId"]("Microsoft.CognitiveServices/accounts", account_name)
+                deployment_id = outer.functions["resourceId"](
+                    "Microsoft.Resources/deployments", outer.evaluate(foundry_module["name"]))
+                outer.references[deployment_id] = {"outputs": {"accountName": {"value": account_name}}}
+
+                role = outer.child(module_with(outer.template, "currentUserPrincipalId"))
+                assignment = next(resource for resource in role.template["resources"]
+                                  if resource["type"] == "Microsoft.Authorization/roleAssignments")
+                scope = role.evaluate(assignment["scope"])
+                if not scope.startswith("/"):
+                    scope = f"{GROUP_ID}/providers/{scope}"
+                self.assertEqual(scope, account_id)
+                self.assertEqual(role.evaluate(assignment["properties"]["principalId"]), principal_id)
+                self.assertEqual(assignment["properties"]["principalType"], "User")
+                self.assertEqual(role.evaluate(assignment["properties"]["roleDefinitionId"]),
+                                 "/subscriptions/test/providers/Microsoft.Authorization/roleDefinitions/"
+                                 "53ca6127-db72-4b80-b1b0-d745d6d5456d")
 
     def test_common_prefix_reaches_created_resources_and_replay_storage(self):
         for prefix in ("ab", "offline-replay", "abcdefghijklmnopqrstuv"):

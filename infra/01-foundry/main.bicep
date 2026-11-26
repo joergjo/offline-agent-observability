@@ -82,6 +82,14 @@ module foundry './vendor/standard-agent-setup/main.bicep' = {
   }
 }
 
+module deployingUserRole './modules/foundry-user-role.bicep' = {
+  name: '${namePrefix}-foundry-user-role'
+  params: {
+    accountName: foundry.outputs.accountName
+    currentUserPrincipalId: deployer().objectId
+  }
+}
+
 module monitor '../modules/monitor.bicep' = {
   name: '${namePrefix}-foundry-monitor'
   params: {
