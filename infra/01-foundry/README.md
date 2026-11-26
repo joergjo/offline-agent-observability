@@ -119,11 +119,15 @@ avoid duplicate destinations. The wrapper creates its Foundry App Insights
 connection using the sample's connection pattern and reuses its project identity
 Log Analytics Reader and Privileged Monitoring Data Reader assignments.
 
-The wrapper also grants **Foundry User** to the **project managed identity**
-on the parent Foundry account. This permits model access for Insights analysis;
-it is separate from the calling user's or application's project permissions.
-The assignment uses a deterministic name and does not change vendored modules.
-Allow time for RBAC propagation before running Insights.
+The wrapper also grants **Foundry User** on the parent Foundry account to both
+the **deploying user** (`deployer().objectId`, principal type `User`) and the
+**project managed identity**. The user assignment permits Foundry data-plane
+operations such as agent registration and on-demand Insights; the project
+identity assignment permits model access for Insights analysis. Other calling
+users or applications still need their own permissions. Both assignments use
+deterministic names and do not change vendored modules. Deploy as a user, as
+required by the shared Storage module, and allow time for RBAC propagation
+before running Insights.
 
 That connection uses the upstream `ApiKey`/connection-string representation.
 With local ingestion authentication disabled, hosted agents that export directly

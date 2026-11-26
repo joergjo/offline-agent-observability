@@ -243,7 +243,7 @@ class InfrastructureNamingTests(unittest.TestCase):
                 model = deployment["properties"]["model"]
                 self.assertEqual((account.evaluate(model["name"]), account.evaluate(model["version"])), expected)
 
-    def test_project_identity_gets_foundry_user_at_parent_account_scope(self):
+    def test_project_identity_and_deployer_get_foundry_user_at_parent_account_scope(self):
         outer, foundry_module, _ = self.foundry("offline-replay")
         deployment_id = outer.functions["resourceId"](
             "Microsoft.Resources/deployments", outer.evaluate(foundry_module["name"]))
@@ -268,8 +268,23 @@ class InfrastructureNamingTests(unittest.TestCase):
                          f"/subscriptions/test/providers/Microsoft.Authorization/roleDefinitions/{role_guid}")
         expected_name = roles.functions["guid"]("test-project-principal", role_guid, account_id)
         self.assertEqual(roles.evaluate(assignment["name"]), expected_name)
+        deployer_assignment = roles.template["resources"][1]
+        self.assertEqual(roles.evaluate(deployer_assignment["scope"]), account_id)
+        self.assertEqual(roles.evaluate(deployer_assignment["properties"]["principalId"]), "test-principal")
+        self.assertEqual(deployer_assignment["properties"]["principalType"], "User")
+        self.assertEqual(roles.evaluate(deployer_assignment["properties"]["roleDefinitionId"]),
+                         f"/subscriptions/test/providers/Microsoft.Authorization/roleDefinitions/{role_guid}")
+        deployer_name = roles.functions["guid"]("test-principal", role_guid, account_id)
+        self.assertEqual(roles.evaluate(deployer_assignment["name"]), deployer_name)
+        self.assertNotEqual(deployer_name, expected_name)
+        roles.parameters["deployerPrincipalId"] = "different-user"
+        self.assertNotEqual(roles.evaluate(deployer_assignment["name"]), deployer_name)
+        self.assertEqual(roles.evaluate(assignment["name"]), expected_name)
+        roles.parameters["deployerPrincipalId"] = "test-principal"
         roles.parameters["projectPrincipalId"] = "different-principal"
         self.assertNotEqual(roles.evaluate(assignment["name"]), expected_name)
+        self.assertEqual(roles.evaluate(deployer_assignment["name"]), deployer_name)
         roles.parameters["projectPrincipalId"] = "test-project-principal"
         roles.parameters["accountName"] = "different-account"
         self.assertNotEqual(roles.evaluate(assignment["name"]), expected_name)
+        self.assertNotEqual(roles.evaluate(deployer_assignment["name"]), deployer_name)
