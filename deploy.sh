@@ -3,6 +3,8 @@ set -euo pipefail
 
 if [[ $# -ne 3 || -z ${1:-} || -z ${2:-} || -z ${3:-} ]]; then
     printf 'Usage: bash %s <resource-group> <parameters.bicepparam> <location>\n' "$0" >&2
+    printf 'Example: bash %s offline-replay ./infra/03-development/replay.bicepparam westeurope\n' "$0" >&2
+    printf 'Copy infra/03-development/template.bicepparam to infra/03-development/replay.bicepparam and edit it first.\n' >&2
     exit 2
 fi
 

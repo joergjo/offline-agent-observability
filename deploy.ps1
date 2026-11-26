@@ -1,4 +1,15 @@
 #requires -Version 7.0
+<#
+.SYNOPSIS
+Deploys the IaC selected by a Bicep parameter file and grants collector access.
+.PARAMETER ParametersFile
+Path to an existing .bicepparam file. For development, copy
+infra/03-development/template.bicepparam to infra/03-development/replay.bicepparam
+and edit the values before deploying.
+.EXAMPLE
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/03-development/replay.bicepparam -Location westeurope
+Run from the repository root to deploy the development setup without Foundry.
+#>
 param(
     [Parameter(Mandatory)]
     [string]$ResourceGroup,

@@ -45,8 +45,10 @@ TODO: How does it work?
 
 ### Cloud backend
 
-[`infra/main.bicep`](infra/main.bicep) wires together the modules in
-[`infra/modules/`](infra/modules/): `storage.bicep` owns the storage account,
+The current development setup in [`infra/03-development/`](infra/03-development/)
+deploys the collector and monitoring infrastructure without Microsoft Foundry.
+[`main.bicep`](infra/03-development/main.bicep) wires together the modules in
+[`modules/`](infra/03-development/modules/): `storage.bicep` owns the storage account,
 file share, and storage role assignment; `collector.bicep` owns the Container
 App, environment, diagnostics, and environment storage mounts; `monitor.bicep`
 owns the monitoring resources. The deployment parameters and outputs are unchanged.
@@ -59,6 +61,18 @@ assign the role directly after Bicep completes because the managed resource
 group blocks nested ARM deployments. The deployer needs permission to assign
 the role at the rule's scope. The collector uses the OTLP traces endpoint
 returned by Application Insights.
+
+Copy `infra/03-development/template.bicepparam` to
+`infra/03-development/replay.bicepparam` and edit the values. Run either
+deployment script from the repository root:
+
+```bash
+bash ./deploy.sh offline-replay ./infra/03-development/replay.bicepparam westeurope
+```
+
+```powershell
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/03-development/replay.bicepparam -Location westeurope
+```
 
 TO DO
 
@@ -215,7 +229,7 @@ Create `inbox` and `collector-state` before starting Compose. On Linux,
 ensure `collector-state` is writable by the image's UID/GID `10001:10001`
 (for example, `sudo chown 10001:10001 collector-state`). Azure's state mount
 sets that ownership and owner-only file/directory modes through SMB mount
-options. Redeploy `infra/main.bicep` to apply the Azure mount and config changes;
+options. Redeploy `infra/03-development/main.bicep` to apply the Azure mount and config changes;
 no separate share or pre-created state directory is needed.
 
 Only **one Collector process** may use this checkpoint database. Do not run
