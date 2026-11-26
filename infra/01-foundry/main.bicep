@@ -14,9 +14,9 @@ param firstProjectName string = 'offline-agents'
 param projectDescription string = 'Offline agent telemetry replay'
 param displayName string = firstProjectName
 
-param modelName string = 'gpt-4.1'
+param modelName string = 'gpt-5'
 param modelFormat string = 'OpenAI'
-param modelVersion string = '2025-04-14'
+param modelVersion string = '2025-08-07'
 param modelSkuName string = 'GlobalStandard'
 param modelCapacity int = 40
 
@@ -103,6 +103,14 @@ module connection './modules/app-insights-connection.bicep' = {
   params: {
     accountName: foundry.outputs.accountName
     appInsightsName: monitor.outputs.applicationInsightsName
+  }
+}
+
+module projectFoundryRole './modules/project-foundry-role.bicep' = {
+  name: '${namePrefix}-foundry-project-role'
+  params: {
+    accountName: foundry.outputs.accountName
+    projectPrincipalId: foundry.outputs.projectPrincipalId
   }
 }
 

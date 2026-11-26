@@ -228,3 +228,48 @@ class InfrastructureNamingTests(unittest.TestCase):
             storage = parent.child(module_with(parent.template, "currentUserPrincipalId"))
             expected = "otr" + storage.functions["uniqueString"](GROUP_ID, "offline-replay")
             self.assertEqual(resource_name(storage, "Microsoft.Storage/storageAccounts"), expected)
+
+    def test_insights_model_defaults_and_overrides_reach_deployment(self):
+        for overrides, expected in (
+            ({}, ("gpt-5", "2025-08-07")),
+            ({"modelName": "gpt-5-mini", "modelVersion": "2025-08-07"},
+             ("gpt-5-mini", "2025-08-07")),
+        ):
+            with self.subTest(overrides=overrides):
+                _, _, foundry = self.foundry("offline-replay", **overrides)
+                account = foundry.child(module_with(foundry.template, "modelName"))
+                deployment = next(resource for resource in account.template["resources"]
+                                  if resource["type"] == "Microsoft.CognitiveServices/accounts/deployments")
+                model = deployment["properties"]["model"]
+                self.assertEqual((account.evaluate(model["name"]), account.evaluate(model["version"])), expected)
+
+    def test_project_identity_gets_foundry_user_at_parent_account_scope(self):
+        outer, foundry_module, _ = self.foundry("offline-replay")
+        deployment_id = outer.functions["resourceId"](
+            "Microsoft.Resources/deployments", outer.evaluate(foundry_module["name"]))
+        outer.references[deployment_id] = {
+            "outputs": {
+                "accountName": {"value": "test-foundry"},
+                "projectPrincipalId": {"value": "test-project-principal"},
+            }
+        }
+        roles_module = next(resource for resource in outer.template["resources"]
+                            if "foundry-project-role" in resource["name"])
+        roles = outer.child(roles_module)
+        assignment = roles.template["resources"][0]
+        role_guid = "53ca6127-db72-4b80-b1b0-d745d6d5456d"
+        roles.functions["guid"] = lambda *args: hashlib.sha256(json.dumps(args).encode()).hexdigest()
+        roles.functions["subscriptionResourceId"] = lambda kind, name: f"/subscriptions/test/providers/{kind}/{name}"
+        account_id = f"{GROUP_ID}/providers/Microsoft.CognitiveServices/accounts/test-foundry"
+        self.assertEqual(roles.evaluate(assignment["scope"]), account_id)
+        self.assertEqual(roles.evaluate(assignment["properties"]["principalId"]), "test-project-principal")
+        self.assertEqual(assignment["properties"]["principalType"], "ServicePrincipal")
+        self.assertEqual(roles.evaluate(assignment["properties"]["roleDefinitionId"]),
+                         f"/subscriptions/test/providers/Microsoft.Authorization/roleDefinitions/{role_guid}")
+        expected_name = roles.functions["guid"]("test-project-principal", role_guid, account_id)
+        self.assertEqual(roles.evaluate(assignment["name"]), expected_name)
+        roles.parameters["projectPrincipalId"] = "different-principal"
+        self.assertNotEqual(roles.evaluate(assignment["name"]), expected_name)
+        roles.parameters["projectPrincipalId"] = "test-project-principal"
+        roles.parameters["accountName"] = "different-account"
+        self.assertNotEqual(roles.evaluate(assignment["name"]), expected_name)

@@ -31,6 +31,10 @@ The solution accelerator uses your local development machine to simulate a disco
 
 TODO: How does it work?
 
+After replayed traces are queryable in the Application Insights resource
+connected to Foundry, use [`generate-insights`](tools/generate-insights/README.md)
+to run ad hoc analysis for a registered agent and review detailed findings.
+
 ## Setup
 
 ### Prerequisites

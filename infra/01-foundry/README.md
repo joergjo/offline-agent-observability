@@ -32,9 +32,14 @@ resource group's actual location. Bicep's strict enum typing prevents using
 `resourceGroup().location` directly as the sample's region input.
 
 Verify availability and subscription quota for the configured model, version,
-SKU, and capacity. The sample defaults to GPT-4.1, version `2025-04-14`,
+SKU, and capacity. This wrapper defaults to GPT-5, version `2025-08-07`,
 `GlobalStandard`, capacity `40`. Region constraints do not guarantee model
-availability or quota.
+availability, access, or quota. GPT-5 or a newer GPT model is required for
+[on-demand Insights](../../tools/generate-insights/README.md). The vendored
+sample's defaults are unchanged; this wrapper and its example parameters
+override them. Existing parameter files that explicitly select GPT-4.1 must
+be updated to a compatible model/version for Insights. Changing the model
+creates a new deployment; it does not delete the old one.
 
 Keep `deploymentSeed` unchanged on reruns. It replaces the upstream timestamp
 input. The stable four-character suffix derives from the resource group ID, full
@@ -113,6 +118,12 @@ authentication. The upstream sample's own App Insights deployment is disabled to
 avoid duplicate destinations. The wrapper creates its Foundry App Insights
 connection using the sample's connection pattern and reuses its project identity
 Log Analytics Reader and Privileged Monitoring Data Reader assignments.
+
+The wrapper also grants **Foundry User** to the **project managed identity**
+on the parent Foundry account. This permits model access for Insights analysis;
+it is separate from the calling user's or application's project permissions.
+The assignment uses a deterministic name and does not change vendored modules.
+Allow time for RBAC propagation before running Insights.
 
 That connection uses the upstream `ApiKey`/connection-string representation.
 With local ingestion authentication disabled, hosted agents that export directly
