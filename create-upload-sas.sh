@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
-    printf 'Usage: bash %s <storage-account> <share> [validity-minutes=60]\n' "$0" >&2
+    printf 'Usage: %s <storage-account> <share> [validity-minutes=60]\n' "$0" >&2
     exit 2
 fi
 

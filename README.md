@@ -77,14 +77,16 @@ the existing Application Insights `OTLPTracesEndpoint`), and
 `existingDataCollectionRuleResourceId` (its `DataCollectionRuleResourceId`).
 The endpoint and DCR must belong to the same existing destination. That
 destination must already have managed OTLP ingestion enabled; the collector
-setup does not configure it. The new Log Analytics workspace receives ACA logs,
+setup does not configure it. Use the [enable-OTLP tools](tools/enable-otlp/README.md)
+to link an existing App Insights resource to an Azure Monitor workspace and obtain
+its endpoint/DCR details. The new Log Analytics workspace receives ACA logs,
 not the replayed agent traces. The deployer needs role-assignment permission on
 the existing DCR, even when it is outside the collector's resource group.
 
 Run from the repository root:
 
 ```bash
-bash ./deploy.sh offline-replay ./infra/02-collector-only/replay.bicepparam westeurope
+./deploy.sh offline-replay ./infra/02-collector-only/replay.bicepparam westeurope
 ```
 
 ```powershell
@@ -98,7 +100,7 @@ Copy `infra/03-development/template.bicepparam` to
 deployment script from the repository root:
 
 ```bash
-bash ./deploy.sh offline-replay ./infra/03-development/replay.bicepparam westeurope
+./deploy.sh offline-replay ./infra/03-development/replay.bicepparam westeurope
 ```
 
 ```powershell
@@ -149,7 +151,7 @@ It prints only the token to stdout, suitable for command
 substitution:
 
 ```bash
-AZURE_STORAGE_SAS_TOKEN=$(bash create-upload-sas.sh <storage-account> replay 60) || exit
+AZURE_STORAGE_SAS_TOKEN=$(./create-upload-sas.sh <storage-account> replay 60) || exit
 export AZURE_STORAGE_SAS_TOKEN
 ```
 
@@ -190,7 +192,7 @@ terminal transcript while generating or using credentials.
 
 ```bash
 # Set AZURE_STORAGE_SAS_TOKEN securely before running.
-bash upload-traces.sh <storage-account> replay site-01 \
+./upload-traces.sh <storage-account> replay site-01 \
     ./file-exporter/traces-demo-agent-*-size.jsonl
 ```
 

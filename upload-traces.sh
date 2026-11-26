@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 if [[ $# -lt 4 ]]; then
-    printf 'Usage: bash %s <storage-account> <share> <source-id> <closed-backup.jsonl> [...]\n' "$0" >&2
+    printf 'Usage: %s <storage-account> <share> <source-id> <closed-backup.jsonl> [...]\n' "$0" >&2
     exit 2
 fi
 
