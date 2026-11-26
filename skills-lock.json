@@ -50,6 +50,13 @@
       "skillPath": "skills/microsoft-agent-framework/SKILL.md",
       "computedHash": "7ae3afc8cb4d054b8c1757d5b60be205b76a66127f04cf0c5819eadcb0df10b2"
     },
+    "microsoft-foundry": {
+      "source": "microsoft/azure-skills",
+      "commit": "7847020998043c6231929b364c35393b7cdab270",
+      "sourceType": "github",
+      "skillPath": "skills/microsoft-foundry/SKILL.md",
+      "computedHash": "df4b617931e4fd5c099e73b1e32b0d3fad71b07770cb5797d55afa74f4498821"
+    },
     "otel-collector": {
       "source": "dash0hq/agent-skills",
       "commit": "c7cdb3d02853030a8a301844b2e6bcfb17d2c5bc",

@@ -28,6 +28,8 @@ When checking live behavior, distinguish completed local inference, collector re
 
 Agent skills for the Microsoft Agent Framework, Genkit Go, Google ADK, Azure Container Apps, Azure Files, Azure Blob Storage, Azure Monitor, and the OpenTelemetry collector are installed. Load the matching skill before writing or changing code in that area, and prefer it over memory for API names, package names and usage patterns.
 
+Use the Foundry skill for creating code and configuration for Microsoft Foundry.
+
 Use the conventional commit skill for commit messages. 
 
 ## Documentation
