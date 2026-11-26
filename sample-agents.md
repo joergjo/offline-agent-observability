@@ -1,6 +1,11 @@
 
 # Sample Agents
 
+To register the flawed sample identities as external agents in Microsoft Foundry, use
+the [Python registration helpers](tools/register-agents/README.md). Registration
+is a separate, connected setup step; the samples still run locally without Azure
+authentication.
+
 ## Microsoft Agent Framework with C# 
 
 The C# sample in [`sample-agents/demo-agent-cs-maf`](sample-agents/demo-agent-cs-maf) is a .NET 10 console demonstration of Microsoft Agent
