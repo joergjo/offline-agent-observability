@@ -1,37 +1,77 @@
 # Repository guide
 
-This solution accelerator shows how agents in disconnected environments can record OpenTelemetry locally and replay traces to Azure when connectivity is available. The [README](README.md) describes the intended architecture; the docs and implementation are still in progress. Check the code and configuration before treating a documented capability as implemented.
+This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Several docs are still stubs (`infra/README.md`, `tools/README.md`, `docs/setup-guide.md`, `docs/running.md`), so check code and configuration before treating a documented capability as implemented.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `sample-agents/` | Four sample agents of the same scenario: C# Agent Framework (`demo-agent-cs-maf`), Go Genkit (`demo-agent-go-genkit`), Go ADK (`demo-agent-go-adk`), Python LangChain (`demo-agent-py-langchain`). Overview in [`sample-agents/README.md`](sample-agents/README.md); each sample except C# has its own README. |
+| `compose*.yaml`, `config/` | Local and replay OpenTelemetry Collector setups (see below). |
+| `infra/` | Bicep: `01-foundry`, `02-collector`, `03-development`, shared `modules/`. |
+| `deploy.sh` / `deploy.ps1` | Deploy a scenario selected by its `.bicepparam` file. |
+| `upload-traces.sh` / `.ps1`, `create-upload-sas.sh` | Upload closed trace backups to Azure Files with a user delegation SAS. |
+| `tools/` | `enable-otlp` (standalone), `register-agents` and `generate-insights` (Python, `uv`). |
+| `tests/` | Offline tests for deployment scripts, Bicep naming, trace upload and collector checkpoint persistence. |
+| `docs/` | User docs (`quickstart.md` is the only substantial one). Put design decisions in `docs/decisions/` and the scenario storyboard in `docs/storyboard.md`. Neither exists yet. |
+
+`file-exporter/`, `inbox/`, `collector-state/` and `.envrc` are git-ignored runtime or secret files. Never commit or print their contents. `.envrc` holds service principal credentials and endpoints.
 
 ## Sample agents
 
-The [C#/.NET 10](sample-agents/demo-agent-cs-maf/) sample uses Microsoft Agent Framework; the [Go](sample-agents/demo-agent-go-genkit/) sample uses Genkit. Both use Ollama with `gemma4:26b`. Use [sample-agents.md](sample-agents.md) for model preparation, run commands, and expected trajectories.
+All samples run the same synthetic, read-only maintenance-triage task against Ollama on loopback (`http://127.0.0.1:11434`) with a hardcoded `gemma4:26b`. They export traces only, over OTLP/gRPC to `localhost:4317` by default, and honor the standard `OTEL_EXPORTER_OTLP_*` variables.
 
-- **Runtime:** `Program.cs` owns the Ollama client and OTLP export, not the server or model lifecycle. Keep inference on loopback and app telemetry pointed at a local or site collector. Download models externally with `ollama pull` before disconnecting; the app never downloads or repairs models. Keep provider options in `OllamaModel.cs` and the scenario behind `IChatClient` so Foundry Local can be added back independently.
-- **Paired comparison:** In `DemoScenario.cs` and `DemoTools.cs`, preserve the same synthetic, read-only task for both variants. The default deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep the flaws in code, preserve bounded execution and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, not operating advice.
-- **Trace evidence:** Keep payload capture always enabled and synthetic-only. Treat an expired snapshot as a business outcome, not a span error. Preserve distinct agent identities and distinguish actual provider token counts from character counts.
+- **Runtime boundaries:** The app owns the model client and OTLP export, not the Ollama server or model lifecycle. Models are pulled with `ollama pull` before disconnecting; the app never downloads or repairs a model. Keep inference on loopback and app telemetry pointed at a local or site collector. In C#, provider options live in `OllamaModel.cs` and the scenario depends only on `IChatClient`, so Foundry Local can be added back independently.
+- **Paired comparison:** The default run deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep these flaws in code and identical across all samples (C#: `DemoScenario.cs`, `DemoTools.cs`). Preserve bounded execution (round and tool-call limits) and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, never operating or repair advice.
+- **Trace evidence:** Payload capture stays enabled, and all data stays synthetic. An expired snapshot is a business outcome, not a span error. Keep agent identities distinct per sample and variant, and distinguish provider-reported token counts from character counts.
+- **Cross-sample changes:** A change to the scenario, tools or flaws usually has to be made in all four samples. Check each one rather than assuming parity.
 
-## Collector and cloud replay
+## Collector pipelines
 
-- **Local capture:** Read [`compose.yaml`](compose.yaml) with [`config/collector.yaml`](config/collector.yaml). The base collector receives OTLP/gRPC and writes `/file-exporter/out.log`. The C# sample emits traces only, even though the base collector also accepts metrics and logs.
-- **Compose forwarding:** Read each override with its matching collector config. `compose.azure.yaml` forwards live OTLP; `compose.intake.yaml` replays traces from `/file-exporter/out.log`. These routes use service principal credentials, separate from the sample app.
-- **Azure replay:** Use [`01-foundry`](infra/01-foundry/README.md) for Foundry and monitoring followed by the collector, [`02-collector`](infra/02-collector/main.bicep) for an existing endpoint/DCR, or [`03-development`](infra/03-development/main.bicep) for monitoring without Foundry. The root scripts select by parameter file; Foundry-stage outputs trigger reuse of `02-collector`, then the common DCR role assignment. Foundry/development reuse [`monitor.bicep`](infra/modules/monitor.bicep) to enable OTLP; the full flow does not call the enable-OTLP tools. Preserve the pinned sample's provenance and stable naming seed. Collector-only creates a separate LAW for ACA logs. Shared [`collector/storage modules`](infra/modules/) and [`config/collector.aca.yaml`](config/collector.aca.yaml) replay backups from read-only Azure Files using managed identity. Deployment provisions resources, not file transfer.
+All collectors use `otel/opentelemetry-collector-contrib:0.165.0`. Read each compose file together with its config.
 
-For framework changes, read the [Microsoft Agent Framework skill](.agents/skills/microsoft-agent-framework/SKILL.md). For collector pipeline changes, read the [OpenTelemetry Collector skill](.agents/skills/otel-collector/SKILL.md).
+| Compose | Config | Behavior |
+| --- | --- | --- |
+| `compose.yaml` | `collector.yaml` | Receives OTLP/gRPC on 4317 and writes rotated JSON Lines to `file-exporter/traces-demo-agent.jsonl`. The metrics and logs pipelines are commented out. |
+| `+ compose.azure.yaml` | `collector.azure.yaml` | Forwards live OTLP to Azure Monitor. |
+| `+ compose.intake.yaml` | `collector.intake.yaml` | Replays `inbox/traces-*.jsonl` with `otlp_json_file`, checkpointing to `collector-state/`. |
+| `compose.full.yaml` | `collector.yaml` + `collector.intake.yaml` | Runs the local and replay collectors side by side. |
+| (Azure Container Apps) | `collector.aca.yaml` | Replays `traces-*.jsonl` from a read-only Azure Files mount using managed identity. |
 
-## Verify behavior changes
+The Azure-forwarding routes authenticate with the service principal (`CLIENT_ID`, `CLIENT_SECRET`, `TENANT_ID`) through `azure_auth`. That is separate from the sample apps, which never authenticate to Azure. Load the OpenTelemetry Collector skill before changing a pipeline.
 
-Run `dotnet test --solution DemoAgent.Maf.slnx` from `sample-agents/demo-agent-cs-maf` with .NET 10. Use the existing Microsoft.Testing.Platform/xUnit tests, scripted chat client, and capture transports to verify both trajectories, serialized requests, and OTLP payloads without a model download or cloud service.
+## Azure infrastructure
 
-When checking live behavior, distinguish completed local inference, collector receipt, and Foundry Insights findings. A passing test or exporter flush does not establish collector receipt; an ingested trace does not guarantee an Insights finding. Compare both variants using observable tool counts, archive scope, reported token usage, and steady-state spans rather than model startup time.
+- `01-foundry`: Foundry (vendored Standard Agent Setup) plus monitoring, followed by the collector. See [its README](infra/01-foundry/README.md).
+- `02-collector`: collector only, for an existing OTLP endpoint and DCR. It creates a separate Log Analytics workspace for Azure Container Apps logs.
+- `03-development`: monitoring without Foundry.
 
-## Skills
+`deploy.sh <rg> <file.bicepparam> <location>` (or `deploy.ps1`) picks the scenario from the parameter file. Users copy `template.bicepparam` to a git-ignored `replay.bicepparam`. When the Foundry stage returns outputs, the script deploys `02-collector` with them and then assigns the collector its role on the DCR. `01-foundry` and `03-development` enable OTLP through `modules/monitor.bicep`, so the full flow never calls `tools/enable-otlp`. Keep the vendored sample's provenance (`vendor/`, line endings set in `.gitattributes`) and the stable naming seed. Deployment provisions resources; it does not transfer trace files.
 
-Agent skills for the Microsoft Agent Framework, Genkit Go, Google ADK, Azure Container Apps, Azure Files, Azure Blob Storage, Azure Monitor, and the OpenTelemetry collector are installed. Load the matching skill before writing or changing code in that area, and prefer it over memory for API names, package names and usage patterns.
+## Verify changes
 
-Use the Foundry skill for creating code and configuration for Microsoft Foundry.
+Every test runs offline, with no model download or cloud call. Run the tests for every area you touch.
 
-Use the conventional commit skill for commit messages. 
+| Area | Command (from the directory shown) |
+| --- | --- |
+| C# sample | `dotnet test --solution DemoAgent.Maf.slnx` (`sample-agents/demo-agent-cs-maf`, .NET 10, Microsoft.Testing.Platform/xUnit with a scripted chat client and capture transports) |
+| Go samples | `go test ./...` (`sample-agents/demo-agent-go-genkit`, `sample-agents/demo-agent-go-adk`) |
+| Python sample and tools | `uv run pytest` and `uv run ruff check .` (`sample-agents/demo-agent-py-langchain`, `tools/register-agents`, `tools/generate-insights`) |
+| Scripts, infra, collector | `python3 -m unittest discover -s tests` (repo root). Needs Docker and `az bicep`; it uses a fake Azure CLI. |
+| enable-otlp | `python3 -m unittest discover -s tools/enable-otlp/tests` and `bash -n tools/enable-otlp/enable-otlp.sh` |
 
-## Documentation
+When checking live behavior, separate three facts: local inference completed, the collector received the trace, and Foundry Insights produced a finding. A passing test or exporter flush does not prove collector receipt, and an ingested trace does not guarantee an Insights finding. Compare variants by tool counts, archive scope, reported token usage and steady-state spans, not by model startup time.
 
-Use the `docs/decisions` directory for design decisions, and the `docs/storyboard.md` file for scenario and storyboard documentation.
+## Skills and conventions
+
+Skills live in `.agents/skills/`, are linked into `.claude/skills/` and are pinned in `skills-lock.json`. Load the matching skill before changing code in its area, and prefer it over memory for API and package names:
+
+- Microsoft Agent Framework: C# sample
+- Genkit Go: Genkit sample
+- OpenTelemetry Collector: `config/`, compose files
+- Microsoft Foundry: Foundry code, registration, Insights
+- Azure Monitor, Azure Container Apps, Azure Files, Azure Blob Storage: `infra/` and the upload scripts
+
+There is no installed skill for Google ADK or LangChain; use the official docs for those.
+
+Write commit messages with the conventional-commit skill (`type(scope): summary`, for example `feat(infra): …`).
