@@ -65,9 +65,27 @@ Three deployment setups are available:
 The scenarios reuse [`infra/modules/`](infra/modules/):
 `storage.bicep` owns the storage account,
 file share, and storage role assignment; `collector.bicep` owns the Container
-App, environment, diagnostics, and environment storage mounts. Shared
+App, environment, diagnostics, and environment storage mounts.
+`network.bicep` owns the collector VNet, Azure Files private endpoint, and linked
+private DNS zone.
 [`monitor.bicep`](infra/modules/monitor.bicep) owns the Foundry/development
-monitoring resources. Development's resources and root outputs are unchanged.
+monitoring resources. Existing resource names and root outputs are unchanged.
+
+Both collector and development deployments use VNet `10.50.0.0/22`, with
+`10.50.0.0/24` dedicated and delegated to Container Apps and `10.50.1.0/27`
+reserved for private endpoints. The remaining address space is unallocated for
+expansion. The Foundry + collector flow uses the same networking through
+`02-collector`; the separate Foundry resources are unchanged.
+
+The replay storage account's `file` private endpoint and VNet-linked
+`privatelink.file.core.windows.net` DNS zone route both SMB mounts (TCP 445)
+over the private network using the normal storage hostname. Public storage
+network access remains enabled for authenticated HTTPS test uploads from
+outside the VNet; it does not grant anonymous access. Existing upload commands
+and permissions are unchanged. The collector still has no ingress, and its
+environment retains external networking and internet egress for Azure Monitor
+and platform services. Custom-VNet Container Apps infrastructure and Private
+Link incur additional Azure charges.
 
 The Azure Container Apps collector uses its system-assigned managed identity to
 publish traces. Use `deploy.sh` or `deploy.ps1` to deploy the infrastructure

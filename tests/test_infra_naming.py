@@ -1,6 +1,7 @@
 """Evaluate compiled naming expressions offline, with Azure scope/hash stubs."""
 
 import hashlib
+import ipaddress
 import json
 from pathlib import Path
 import re
@@ -21,8 +22,9 @@ class NamingExpressions:
             "parameters": self.parameter,
             "variables": lambda name: self.evaluate(template["variables"][name]),
             "resourceGroup": lambda: {"id": GROUP_ID, "location": "westeurope"},
+            "environment": lambda: {"suffixes": {"storage": "core.windows.net"}},
             "deployer": lambda: {"objectId": "test-principal"},
-            "resourceId": lambda kind, name: f"{GROUP_ID}/providers/{kind}/{name}",
+            "resourceId": lambda kind, *names: f"{GROUP_ID}/providers/{kind}/{'/'.join(names)}",
             "subscriptionResourceId": lambda kind, name: f"/subscriptions/test/providers/{kind}/{name}",
             "reference": lambda resource_id, version: self.references[resource_id],
             # Not Azure's hash: only its deterministic, lowercase/alphanumeric contract.
@@ -228,6 +230,152 @@ class InfrastructureNamingTests(unittest.TestCase):
             storage = parent.child(module_with(parent.template, "currentUserPrincipalId"))
             expected = "otr" + storage.functions["uniqueString"](GROUP_ID, "offline-replay")
             self.assertEqual(resource_name(storage, "Microsoft.Storage/storageAccounts"), expected)
+
+    def replay_network(self, scenario):
+        parent = NamingExpressions(self.templates[scenario], {"namePrefix": "offline-replay"})
+        storage_module = module_with(parent.template, "currentUserPrincipalId")
+        storage = parent.child(storage_module)
+        storage_id = parent.functions["resourceId"](
+            "Microsoft.Resources/deployments", parent.evaluate(storage_module["name"]))
+        parent.references[storage_id] = {"outputs": {
+            name: {"value": storage.evaluate(output["value"])}
+            for name, output in storage.template["outputs"].items()
+        }}
+        network_module = next(resource for resource in parent.template["resources"]
+                              if any(child["type"] == "Microsoft.Network/virtualNetworks"
+                                     for child in resource.get("properties", {})
+                                     .get("template", {}).get("resources", [])))
+        network = parent.child(network_module)
+        network_id = parent.functions["resourceId"](
+            "Microsoft.Resources/deployments", parent.evaluate(network_module["name"]))
+        parent.references[network_id] = {"outputs": {
+            name: {"value": network.evaluate(output["value"])}
+            for name, output in network.template["outputs"].items()
+        }}
+        collector_module = module_with(parent.template, "infrastructureSubnetId")
+        collector = NamingExpressions(collector_module["properties"]["template"], {
+            name: parent.evaluate(collector_module["properties"]["parameters"][name]["value"])
+            for name in ("namePrefix", "location", "storageAccountName",
+                         "fileShareName", "infrastructureSubnetId")
+        })
+        return parent, storage, network_module, network, collector_module, collector
+
+    def test_replay_vnet_allocates_separate_subnets_and_integrates_environment(self):
+        for scenario in ("02-collector", "03-development"):
+            with self.subTest(scenario=scenario):
+                _, _, _, network, _, collector = self.replay_network(scenario)
+                vnet = next(resource for resource in network.template["resources"]
+                            if resource["type"] == "Microsoft.Network/virtualNetworks")
+                address_space, = vnet["properties"]["addressSpace"]["addressPrefixes"]
+                self.assertEqual(address_space, "10.50.0.0/22")
+                subnets = {subnet["name"]: subnet["properties"]
+                           for subnet in vnet["properties"]["subnets"]}
+                apps = ipaddress.ip_network(subnets["container-apps"]["addressPrefix"])
+                endpoints = ipaddress.ip_network(subnets["private-endpoints"]["addressPrefix"])
+                self.assertEqual(str(apps), "10.50.0.0/24")
+                self.assertEqual(str(endpoints), "10.50.1.0/27")
+                vnet_range = ipaddress.ip_network(address_space)
+                self.assertTrue(apps.subnet_of(vnet_range))
+                self.assertTrue(endpoints.subnet_of(vnet_range))
+                self.assertFalse(apps.overlaps(endpoints))
+                self.assertLess(sum(ipaddress.ip_network(subnet["addressPrefix"]).num_addresses
+                                    for subnet in subnets.values()), vnet_range.num_addresses)
+                self.assertEqual([delegation["properties"]["serviceName"]
+                                  for delegation in subnets["container-apps"]["delegations"]],
+                                 ["Microsoft.App/environments"])
+                self.assertFalse(subnets["private-endpoints"].get("delegations"))
+                self.assertEqual(subnets["private-endpoints"]["privateEndpointNetworkPolicies"],
+                                 "Disabled")
+                environment = next(resource for resource in collector.template["resources"]
+                                   if resource["type"] == "Microsoft.App/managedEnvironments")
+                configuration = environment["properties"]["vnetConfiguration"]
+                vnet_id = network.functions["resourceId"](
+                    vnet["type"], network.evaluate(vnet["name"]))
+                self.assertEqual(collector.evaluate(configuration["infrastructureSubnetId"]),
+                                 f"{vnet_id}/subnets/container-apps")
+                self.assertFalse(configuration["internal"])
+
+    def test_replay_file_endpoint_and_private_dns_target_same_storage_and_vnet(self):
+        for scenario in ("02-collector", "03-development"):
+            with self.subTest(scenario=scenario):
+                _, storage, _, network, _, _ = self.replay_network(scenario)
+                resources = {resource["type"]: resource for resource in network.template["resources"]}
+                vnet = resources["Microsoft.Network/virtualNetworks"]
+                vnet_id = network.functions["resourceId"](vnet["type"], network.evaluate(vnet["name"]))
+                endpoint = resources["Microsoft.Network/privateEndpoints"]
+                self.assertEqual(network.evaluate(endpoint["properties"]["subnet"]["id"]),
+                                 f"{vnet_id}/subnets/private-endpoints")
+                connection, = endpoint["properties"]["privateLinkServiceConnections"]
+                storage_id = network.functions["resourceId"](
+                    "Microsoft.Storage/storageAccounts",
+                    resource_name(storage, "Microsoft.Storage/storageAccounts"))
+                self.assertEqual(network.evaluate(connection["properties"]["privateLinkServiceId"]),
+                                 storage_id)
+                self.assertEqual(connection["properties"]["groupIds"], ["file"])
+                zone = resources["Microsoft.Network/privateDnsZones"]
+                self.assertEqual(network.evaluate(zone["name"]), "privatelink.file.core.windows.net")
+                zone_id = network.functions["resourceId"](zone["type"], network.evaluate(zone["name"]))
+                link = resources["Microsoft.Network/privateDnsZones/virtualNetworkLinks"]
+                self.assertFalse(link["properties"]["registrationEnabled"])
+                self.assertNotEqual(link["properties"].get("resolutionPolicy"), "NxDomainRedirect")
+                self.assertEqual(network.evaluate(link["properties"]["virtualNetwork"]["id"]), vnet_id)
+                group = resources["Microsoft.Network/privateEndpoints/privateDnsZoneGroups"]
+                dns_config, = group["properties"]["privateDnsZoneConfigs"]
+                self.assertEqual(network.evaluate(dns_config["properties"]["privateDnsZoneId"]), zone_id)
+                self.assertTrue(network.evaluate(group["name"]).startswith(
+                    network.evaluate(endpoint["name"]) + "/"))
+
+    def test_private_dns_precedes_collector_and_public_uploads_and_mounts_remain(self):
+        for scenario in ("02-collector", "03-development"):
+            with self.subTest(scenario=scenario):
+                parent, storage, network_module, network, collector_module, collector = self.replay_network(scenario)
+                storage_module = module_with(parent.template, "currentUserPrincipalId")
+                storage_deployment_id = parent.functions["resourceId"](
+                    "Microsoft.Resources/deployments", parent.evaluate(storage_module["name"]))
+                self.assertIn(storage_deployment_id, [
+                    parent.evaluate(value) for value in network_module["dependsOn"]])
+                network_deployment_id = parent.functions["resourceId"](
+                    "Microsoft.Resources/deployments", parent.evaluate(network_module["name"]))
+                self.assertIn(network_deployment_id, [
+                    parent.evaluate(value) for value in collector_module["dependsOn"]])
+                network_resources = {resource["type"]: resource for resource in network.template["resources"]}
+                for kind, prerequisites in (
+                    ("Microsoft.Network/privateEndpoints", ["Microsoft.Network/virtualNetworks"]),
+                    ("Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+                     ["Microsoft.Network/virtualNetworks", "Microsoft.Network/privateDnsZones"]),
+                    ("Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+                     ["Microsoft.Network/privateEndpoints", "Microsoft.Network/privateDnsZones"]),
+                ):
+                    dependencies = [network.evaluate(value)
+                                    for value in network_resources[kind]["dependsOn"]]
+                    for prerequisite in prerequisites:
+                        resource = network_resources[prerequisite]
+                        self.assertIn(network.functions["resourceId"](
+                            prerequisite, network.evaluate(resource["name"])), dependencies)
+                account = next(resource for resource in storage.template["resources"]
+                               if resource["type"] == "Microsoft.Storage/storageAccounts")
+                self.assertEqual(account["properties"]["publicNetworkAccess"], "Enabled")
+                self.assertEqual(account["properties"]["networkAcls"]["defaultAction"], "Allow")
+                self.assertFalse(account["properties"]["allowBlobPublicAccess"])
+                self.assertTrue(account["properties"]["allowSharedKeyAccess"])
+                self.assertTrue(account["properties"]["supportsHttpsTrafficOnly"])
+                mounts = [resource for resource in collector.template["resources"]
+                          if resource["type"] == "Microsoft.App/managedEnvironments/storages"]
+                self.assertEqual({mount["properties"]["azureFile"]["accessMode"] for mount in mounts},
+                                 {"ReadOnly", "ReadWrite"})
+                for mount in mounts:
+                    self.assertEqual(collector.evaluate(mount["properties"]["azureFile"]["accountName"]),
+                                     resource_name(storage, "Microsoft.Storage/storageAccounts"))
+                    self.assertEqual(collector.evaluate(mount["properties"]["azureFile"]["shareName"]),
+                                     "replay")
+                app = next(resource for resource in collector.template["resources"]
+                           if resource["type"] == "Microsoft.App/containerApps")
+                self.assertNotIn("ingress", app["properties"]["configuration"])
+                self.assertEqual(app["properties"]["workloadProfileName"], "Consumption")
+                for mount in mounts:
+                    name = collector.evaluate(mount["name"]).split("/")
+                    mount_id = collector.functions["resourceId"](mount["type"], *name)
+                    self.assertIn(mount_id, [collector.evaluate(value) for value in app["dependsOn"]])
 
     def test_insights_model_defaults_and_overrides_reach_deployment(self):
         for overrides, expected in (

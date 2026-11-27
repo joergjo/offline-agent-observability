@@ -40,6 +40,15 @@ module storage '../modules/storage.bicep' = {
   }
 }
 
+module network '../modules/network.bicep' = {
+  name: '${namePrefix}-network'
+  params: {
+    namePrefix: namePrefix
+    location: location
+    storageAccountName: storage.outputs.storageAccountName
+  }
+}
+
 module collector '../modules/collector.bicep' = {
   name: '${namePrefix}-collector'
   params: {
@@ -49,6 +58,7 @@ module collector '../modules/collector.bicep' = {
     fileShareName: storage.outputs.fileShareName
     workspaceId: logAnalytics.id
     traceEndpoint: tracesEndpoint
+    infrastructureSubnetId: network.outputs.infrastructureSubnetId
   }
 }
 
