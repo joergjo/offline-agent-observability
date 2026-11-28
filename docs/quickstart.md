@@ -70,15 +70,24 @@ The collector listens for OTLP/gRPC on `localhost:4317` and writes traces as JSO
 
 From here until step 5, nothing needs Azure: the agents and the local collector stand in for the disconnected site.
 
-## 4. Run one or more sample agents
+## 4. Run sample agents
 
+### 4a. Run the model
+
+Open a terminal window and start the model with Ollama:
+
+```bash
+ollama run gemma4:26b
+```
+
+### 4b. Run one or more agents
 Each agent runs the same maintenance-triage task 10 times by default. The default variant is deliberately flawed; `--healthy` runs the control variant. Only the flawed agents are registered, so run the default variant to get Insights.
 
 | Sample | Command |
 | --- | --- |
 | C# / Agent Framework | `cd sample-agents/demo-agent-cs-maf && dotnet run --project src/DemoAgent.Maf -c Release` |
-| Go / Genkit | `cd sample-agents/demo-agent-go-genkit && go build -o demo-agent-go-genkit . && ./demo-agent-go-genkit` |
-| Go / ADK | `cd sample-agents/demo-agent-go-adk && go build -o demo-agent-go-adk . && ./demo-agent-go-adk` |
+| Go / Genkit | `cd sample-agents/demo-agent-go-genkit && go run .` |
+| Go / ADK | `cd sample-agents/demo-agent-go-adk && go run .` |
 | Python / LangChain | `cd sample-agents/demo-agent-py-langchain && uv sync && uv run demo-agent-py-langchain` |
 
 Return to the repository root afterwards. On Windows, the Go binaries are named `demo-agent-go-genkit.exe` and `demo-agent-go-adk.exe`.
