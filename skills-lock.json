@@ -63,6 +63,13 @@
       "sourceType": "github",
       "skillPath": "skills/otel-collector/SKILL.md",
       "computedHash": "8c2cf40f02ef9922106c6b993d6f16dbbddd7501db47f11dce338ff4535b3451"
+    },
+    "technical-writing": {
+      "source": "riekelt/technical-writer",
+      "commit": "85e53729dd959a2795d593d6769068e342cf3486",
+      "sourceType": "github",
+      "skillPath": "plugins/technical-writer/skills/technical-writing/SKILL.md",
+      "computedHash": "1887649c89f345364dc4d0cb58f0f6fa1b4b6fd52286eecdc2823585d3109015"
     }
   }
 }
