@@ -8,7 +8,7 @@ To try out the solution accelerator end-to-end, you need either a Windows PC or 
   - 20 GB of free disk space for model downloads, and a graphics card with at least 24 GB of VRAM, such as an NVIDIA RTX 3090, 4090 or 5090, or a Radeon RX 7900 XTX.
   - Mac: Apple Silicon running macOS 27 with at least 32 GB unified memory and 20 GB of free disk space for model downloads.
 
->Such high-end GPUs are required because our sample agents use the Google's `gemma4:26b` model which is fast and quite capable. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the demo agents. The sample trace files are located in the [`sample-traces`](./sample-traces) folder.<br/>If you don't have a suitable GPU but at least 16 GB of RAM, you can try to run the sample agents with a smaller model such as `gemma4:e4b`. The samples currently hardcode `gemma4:26b`, so you need to change the model name in each sample's code first. Ollama can run models on CPU only, but performance may suffer significantly.
+>Such high-end GPUs are required because our sample agents use Google's `gemma4:26b` model, which is fast and quite capable. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the demo agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder.<br/>If you don't have a suitable GPU but at least 16 GB of RAM, you can try to run the sample agents with a smaller model such as `gemma4:e4b`. The samples currently hardcode `gemma4:26b`, so you need to change the model name in each sample's code first. Ollama can run models on CPU only, but performance may suffer significantly.
 > 
 
 

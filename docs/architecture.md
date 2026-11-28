@@ -1,26 +1,44 @@
 # Architecture
 
-## Philosophy
+The solution accelerator splits the OpenTelemetry pipeline into two legs that are joined by files. At the disconnected site, agents export traces to a local collector, which writes them to rotated JSON Lines files. When connectivity is available, closed files are uploaded to an Azure Files share, and a collector in Azure Container Apps reads them and exports the traces to Azure Monitor, where Microsoft Foundry analyzes them. The accelerator combines existing tools instead of writing new ones; the [decision records](decisions/README.md) explain each choice.
 
-The solution accelerator combines existing and established tools instead of inventing new ones. Hence, it uses the capabilities of the OpenTelemetry Collector to provide a file-based trace ingestion.
+## Local leg
 
-## Running the OpenTelemetry Collector in Azure
+![Agents at the site export OTLP to a local collector, which writes trace files to the local file system](media/first-leg.png)
 
-At first glance, Azure offers a plethora of options to run the OpenTelemetry Collector in the cloud. We chose Azure Container Apps because it is a fully managed service that can run containerized applications without the need to manage infrastructure. It also provides built-in support for scaling and monitoring, which makes it easy to deploy and manage the OpenTelemetry Collector in the cloud.
+The sample agents export OTLP/gRPC to the local collector on port 4317. The collector writes `traces-demo-agent.jsonl` and rotates it at 1 MB into `traces-demo-agent-<timestamp>-size.jsonl`, keeping at most 100 rotated files. Only rotated files are transferred ([ADR 0001](decisions/0001-store-and-forward-with-collector-file-components.md)).
 
-While the store-and--forward approach of the solution accelerator naturally fits into batch processing, Azure Container Apps Jobs are not suitable for this use case. The OpenTelemetry Collector is designed to run continuously like a Windows service or UNIX daemon, and so are its receivers including the File Receiver.
+## Cloud leg
 
-## Azure Blobs and Azure Files
+![Uploaded trace files on Azure Files are read by a collector in Container Apps and exported to Azure Monitor and Foundry](media/second-leg.png)
 
-The solution accelerator uses Azure Files to store the JSONL files containing the agent traces. Azure Blobs may seem like an even better fit, since it offers SFTP and NFS 3 protocol heads. Alas, mounting Blobs storage is not supported by Azure Container Apps, so we have to stick with traditional file based I/O. 
+The upload scripts publish each closed file to the `replay` share under a name derived from its content hash ([ADR 0004](decisions/0004-demo-uploader-with-user-delegation-sas.md)). One collector replica in Container Apps mounts the share, reads new `traces-*.jsonl` files, records its position in a checkpoint store on the same share and exports the traces over OTLP/HTTP ([ADR 0002](decisions/0002-host-replay-collector-in-container-apps.md), [ADR 0003](decisions/0003-azure-files-share-for-trace-handover.md)). Application Insights stores the traces, and Foundry Insights analyzes the registered agents' traces on demand.
 
-This is also the reason why we chose to eschew using the OpenTelemetry Collector's [Azure Blob Receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/azureblobreceiver). A blob based implementation is worth exploring if mounting Blob storage in Azure Container Apps was supported, or if you were to run the OpenTelemetry Collector in Azure Kubernetes Service. AKS supports mounting Blob storage through its [Azure Blob storage CSI driver](https://learn.microsoft.com/en-us/azure/aks/csi-storage-drivers?pivots=azure-blob).
+## Components
 
-## Uploader
+| Component | Runs at | Defined in |
+| --- | --- | --- |
+| Sample agents | Site | `sample-agents/` |
+| Local collector | Site | `compose.yaml`, `config/collector.yaml` |
+| SAS and upload scripts | Site, when connected | `create-upload-sas.*`, `upload-traces.*` |
+| `replay` file share | Azure | `infra/modules/storage.bicep` |
+| Replay collector | Azure Container Apps | `infra/modules/collector.bicep`, `config/collector.aca.yaml` |
+| Virtual network and private endpoint | Azure | `infra/modules/network.bicep` |
+| Application Insights and data collection rule | Azure | `infra/modules/monitor.bicep` |
+| Foundry project and judge model | Azure | `infra/01-foundry/` |
+| Agent registration and Insights tools | Any connected machine | `tools/register-agents/`, `tools/generate-insights/` |
 
-The uploader included in the solution accelerator is a shell script that uploads the JSONL files from the disconnected environment to the cloud-based OpenTelemetry Collector. It uses a SAS token to authenticate with Azure Files and uploads the JSONL files using the Azure CLI.
+For local testing without Azure Container Apps, `compose.intake.yaml` runs the same replay pattern on the developer machine, and `compose.azure.yaml` forwards live OTLP instead of writing files. The [setup guide](user-guide.md) describes these variants, the deployment options and the network layout.
 
-A real-world solution will likely use a different approach, especially since disconnected environments may already have some sort of secure file exchange mechanism in place. The uploader is provided as a convenience to demonstrate the end-to-end flow of the solution accelerator. Integrating such an existing file exchange mechanism with the solution accelerator may require additional "glue code" or automation to copy JSONL files from the file transfer platform to Azure Files, or if feasible, mount a file share provided by the file exchange platform.
+## Identities
 
-A more sophisticated approach using only Azure Storage can use Azure Blobs and SFTP to upload the JSONL files to a blob container. Azure Blob storage [emits an event](https://learn.microsoft.com/en-us/azure/event-grid/event-schema-blob-storage?tabs=event-grid-event-schema#microsoftstorageblobcreated-event-sftp-1) whenever a blob has been written by and SFTP upload. An Azure Function can then be triggered by this event to [copy the files to Azure Files within the storage service](https://learn.microsoft.com/en-us/rest/api/storageservices/put-range-from-url).  
+| Identity | Used by | Grants |
+| --- | --- | --- |
+| The uploader's Entra user | `create-upload-sas.*` | Signs a share-scoped user delegation SAS token |
+| SAS token | `upload-traces.*` | Read and write on the `replay` share until it expires |
+| Storage account key | Container Apps share mounts | SMB access to the `replay` share |
+| Replay collector's managed identity | `azure_auth` in the replay collector | Monitoring Metrics Publisher on the data collection rule |
+| Service principal | `compose.azure.yaml`, `compose.intake.yaml` | Publishing from a local collector to Azure Monitor |
+| The developer's Entra user | `tools/register-agents`, `tools/generate-insights` | Foundry User on the project |
 
+The sample agents hold no Azure credentials.
