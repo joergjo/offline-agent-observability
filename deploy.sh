@@ -82,4 +82,13 @@ az role assignment create \
     --role 3913510d-42f4-4e42-8a64-420c390055eb \
     --scope "$rule_id" --output none
 
+summary=''
+for name in foundryProjectEndpoint foundryModelEndpoint foundryModelDeploymentName foundryModelVersion \
+    collectorAppName storageAccountName fileShareName applicationInsightsName traceEndpoint dataCollectionRuleResourceId; do
+    if jq -e --arg name "$name" 'has($name)' >/dev/null <<< "$outputs"; then
+        value=$(get_output "$name")
+        printf -v summary '%s  %s: %s\n' "$summary" "$name" "$value"
+    fi
+done
+printf 'Deployment complete. Values for subsequent steps:\n%s' "$summary" >&2
 printf '%s\n' "$outputs"

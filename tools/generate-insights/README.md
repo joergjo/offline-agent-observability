@@ -37,7 +37,7 @@ From the repository root:
 
 ```sh
 export FOUNDRY_PROJECT_ENDPOINT="https://<resource>.services.ai.azure.com/api/projects/<project>"
-export FOUNDRY_MODEL_NAME="gpt-5"
+export FOUNDRY_MODEL_NAME="gpt-5.4"
 uv sync --project tools/generate-insights
 uv run --project tools/generate-insights tools/generate-insights/generate_insights.py \
   MiningMaintenanceAgent-cs-maf-flawed
@@ -46,6 +46,10 @@ uv run --project tools/generate-insights tools/generate-insights/generate_insigh
 uv run --project tools/generate-insights tools/generate-insights/generate_insights.py \
   MiningMaintenanceAgent-cs-maf-flawed --monitor-id "<monitor-id>" --lookback-hours 24
 ```
+
+With the root deployment outputs captured, use `foundryProjectEndpoint.value`
+and `foundryModelDeploymentName.value` instead of hardcoded values. These reflect
+your configured project and model, including overrides.
 
 Register external sample identities with the
 [registration tools](../register-agents/README.md) and send traces using the

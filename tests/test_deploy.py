@@ -31,6 +31,10 @@ FOUNDRY = outputs(
     collectorStorageAccountName="offlinereplayrpl1234",
     traceEndpoint=ENDPOINT,
     dataCollectionRuleResourceId=DCR,
+    foundryProjectEndpoint="https://offline-foundry.services.ai.azure.com/api/projects/offline-agents",
+    foundryModelEndpoint="https://offline-foundry.openai.azure.com/",
+    foundryModelDeploymentName="gpt-5.4",
+    foundryModelVersion="2026-03-05",
 )
 COLLECTOR = outputs(
     collectorPrincipalId=PRINCIPAL,
@@ -130,6 +134,7 @@ class DeploymentBehavior:
         self.assertEqual(len(calls), count, result.stderr)
         self.assertNotIn("rest", [call[0] for call in calls])
         self.assertTrue(all("delete" not in call for call in calls))
+        self.assertNotIn("Deployment complete.", result.stderr)
 
     def test_full_reuses_collector_and_merges_outputs(self):
         result, calls, template = self.run_script(["", FOUNDRY, FOUNDRY_COLLECTOR, ""])
@@ -152,6 +157,11 @@ class DeploymentBehavior:
         self.assertEqual(calls[3][calls[3].index("--role") + 1],
                          "3913510d-42f4-4e42-8a64-420c390055eb")
         self.assertNotIn("rest", [call[0] for call in calls])
+        for name in ("foundryProjectEndpoint", "foundryModelEndpoint",
+                     "foundryModelDeploymentName", "foundryModelVersion"):
+            self.assertIn(f"  {name}: {FOUNDRY[name]['value']}\n", result.stderr)
+        self.assertIn("  storageAccountName: offlinereplayrpl1234\n", result.stderr)
+        self.assertEqual(result.stderr.count("Deployment complete."), 1)
 
     def test_existing_scenarios_remain_single_stage(self):
         development = {**COLLECTOR, **outputs(applicationInsightsName="offline-appi")}
@@ -162,6 +172,26 @@ class DeploymentBehavior:
                 self.assertEqual(json.loads(result.stdout), response)
                 self.assertEqual(len(calls), 3)
                 self.assertEqual(calls[-1][:3], ["role", "assignment", "create"])
+                self.assertNotIn("foundryModel", result.stderr)
+                self.assertIn("  fileShareName: replay\n", result.stderr)
+                self.assertIn(f"  traceEndpoint: {ENDPOINT}\n", result.stderr)
+
+    def test_summary_is_allowlisted_and_preserves_custom_model(self):
+        response = {**FOUNDRY, **outputs(
+            foundryModelDeploymentName="custom-model",
+            foundryModelVersion="custom-version",
+            connectionString="synthetic-secret-must-not-appear-in-summary",
+        )}
+        result, _, _ = self.run_script(["", response, FOUNDRY_COLLECTOR, ""])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {**response, **FOUNDRY_COLLECTOR})
+        self.assertIn("  foundryModelDeploymentName: custom-model\n", result.stderr)
+        self.assertNotIn("synthetic-secret", result.stderr)
+
+    def test_invalid_summary_value_does_not_report_success(self):
+        response = {**COLLECTOR, **outputs(applicationInsightsName="")}
+        result, calls, _ = self.run_script(["", response, ""])
+        self.assert_failed(result, calls, 3)
 
     def test_no_later_stage_after_cli_failure(self):
         for responses in ([(42, "")], ["", (42, "")],

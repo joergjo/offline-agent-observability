@@ -19,8 +19,8 @@ param deploymentSeed = 'v1'
 param firstProjectName = 'offline-agents'
 
 // Verify model availability and quota in the chosen resource-group region.
-param modelName = 'gpt-5'
+param modelName = 'gpt-5.4'
 param modelFormat = 'OpenAI'
-param modelVersion = '2025-08-07'
+param modelVersion = '2026-03-05'
 param modelSkuName = 'GlobalStandard'
 param modelCapacity = 40

@@ -133,4 +133,18 @@ if ($ruleId -notlike '/*') {
 Invoke-Azure @('role', 'assignment', 'create', '--assignee-object-id', $principalId,
     '--assignee-principal-type', 'ServicePrincipal', '--role', '3913510d-42f4-4e42-8a64-420c390055eb',
     '--scope', $ruleId, '--output', 'none')
+$summary = @()
+foreach ($name in @(
+    'foundryProjectEndpoint', 'foundryModelEndpoint', 'foundryModelDeploymentName', 'foundryModelVersion'
+    'collectorAppName', 'storageAccountName', 'fileShareName', 'applicationInsightsName'
+    'traceEndpoint', 'dataCollectionRuleResourceId'
+)) {
+    if ($outputs.Contains($name)) {
+        $summary += "  ${name}: $(Get-OutputValue $outputs $name)"
+    }
+}
+[Console]::Error.WriteLine('Deployment complete. Values for subsequent steps:')
+foreach ($line in $summary) {
+    [Console]::Error.WriteLine($line)
+}
 $outputs | ConvertTo-Json -Depth 10

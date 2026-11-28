@@ -32,13 +32,14 @@ resource group's actual location. Bicep's strict enum typing prevents using
 `resourceGroup().location` directly as the sample's region input.
 
 Verify availability and subscription quota for the configured model, version,
-SKU, and capacity. This wrapper defaults to GPT-5, version `2025-08-07`,
+SKU, and capacity. This wrapper defaults to GPT-5.4, version `2026-03-05`,
 `GlobalStandard`, capacity `40`. Region constraints do not guarantee model
 availability, access, or quota. GPT-5 or a newer GPT model is required for
 [on-demand Insights](../../tools/generate-insights/README.md). The vendored
 sample's defaults are unchanged; this wrapper and its example parameters
-override them. Existing parameter files that explicitly select GPT-4.1 must
-be updated to a compatible model/version for Insights. Changing the model
+override them. Existing parameter files retain their explicit model/version;
+edit both values to select GPT-5.4. GPT-4.1 must be updated to a compatible
+model/version for Insights. Changing the model
 creates a new deployment; it does not delete the old one.
 
 Keep `deploymentSeed` unchanged on reruns. It replaces the upstream timestamp
@@ -136,6 +137,21 @@ account/project IDs, App Insights/monitoring IDs, trace endpoint/DCR, collector
 principal/app name, and replay Storage/share names. No connection string is
 exposed. These outputs do not prove collector receipt, ingestion, query
 availability, or Foundry Insights findings.
+
+The Foundry stage also returns `foundryProjectName`, `foundryProjectEndpoint`,
+`foundryModelEndpoint`, `foundryModelDeploymentName`, and `foundryModelVersion`.
+The endpoint wrapper reads the provisioned resources' endpoint properties.
+Use the project endpoint for registration and Insights. The model endpoint is
+the Azure OpenAI base URL (for example, `https://<account>.openai.azure.com/`);
+append `openai/v1/` for the [OpenAI v1 API](https://learn.microsoft.com/en-us/azure/foundry/how-to/develop/sdk-overview).
+The model deployment name is the selected `modelName` parameter, including
+overrides, not necessarily the default.
+
+After all stages and the publishing-role assignment succeed, both root scripts
+print a concise allowlisted summary of endpoints/model and replay/monitoring
+resources to stderr. JSON stdout remains suitable for command substitution or
+`ConvertFrom-Json`. Collector-only and development summaries omit Foundry
+values. SAS tokens, keys and connection strings are not part of the summary.
 
 Failures stop later stages and retain provisioned resources. Inspect the failed
 deployment before retrying with the same seed. No resources are automatically

@@ -50,6 +50,9 @@ returned by Application Insights.
 The deployment scripts require Azure CLI; Bash also requires `jq`, and
 PowerShell requires version 7.0 or later. Deploy as a user: the shared Storage
 module assigns file-data permissions to the deployer's user principal.
+Both helpers print a non-secret summary to stderr and return ARM-style JSON on
+stdout. The Foundry outputs include the project/model endpoints and selected
+model deployment name; see the [Foundry guide](../infra/01-foundry/README.md#resources-permissions-and-outputs).
 
 For **Foundry + collector**, copy `infra/01-foundry/template.bicepparam` to
 `infra/01-foundry/replay.bicepparam`. Configure its required `location`, model
@@ -147,20 +150,26 @@ the REST rename sets the header explicitly. This selects backup semantics
 using the issuer's permissions; it does not sign in the uploader or add an
 Entra bearer token.
 
-Generate a token using `create-upload-sas.sh`. It defaults to 60 minutes of
-validity, permits HTTPS only, and scopes access to the specified existing
-share, not the whole storage account. The optional third argument sets the
-validity in minutes (at most seven days, the user-delegation key limit).
-It prints only the token to stdout, suitable for command
-substitution:
+Generate a token using `create-upload-sas.sh` or `create-upload-sas.ps1`. Both
+default to 60 minutes of validity, permit HTTPS only, and scope access to the
+specified existing share, not the whole storage account. The optional third
+Bash argument or PowerShell `-ValidityMinutes` sets the validity in minutes
+(at most seven days, the user-delegation key limit). Both print only the token
+to stdout, suitable for command substitution:
 
 ```bash
 AZURE_STORAGE_SAS_TOKEN=$(./create-upload-sas.sh <storage-account> replay 60) || exit
 export AZURE_STORAGE_SAS_TOKEN
 ```
 
+```powershell
+$env:AZURE_STORAGE_SAS_TOKEN = ./create-upload-sas.ps1 -StorageAccount <storage-account> `
+    -Share replay -ValidityMinutes 60
+```
+
 Run the helper on the **issuer** machine, using Azure CLI with
-`az storage share generate-sas --as-user` support (currently preview) and `jq`.
+`az storage share generate-sas --as-user` support (currently preview).
+Bash also requires `jq`; the PowerShell helper requires PowerShell 7.0+ but no `jq`.
 Sign in using `az login` with a user, service principal, or managed identity.
 The helper uses `--auth-mode login --as-user --backup-intent` to request a
 [File service user-delegation key](https://learn.microsoft.com/rest/api/storageservices/get-user-delegation-key-file);

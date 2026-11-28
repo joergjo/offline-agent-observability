@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -237,10 +238,10 @@ class CreateUploadSasTests(unittest.TestCase):
             MOCK_CALLS=str(self.root / "calls.jsonl"),
         )
 
-    def run_helper(self, *arguments, **environment):
+    def run_helper(self, *arguments, account="testaccount", share="replay", **environment):
         return subprocess.run(
             ["bash", str(SCRIPT.parent / "create-upload-sas.sh"),
-             "testaccount", "replay", *arguments],
+             account, share, *arguments],
             env=dict(self.env, **environment), text=True, capture_output=True,
         )
 
@@ -255,6 +256,12 @@ class CreateUploadSasTests(unittest.TestCase):
         calls = [json.loads(line) for line in Path(self.env["MOCK_CALLS"]).read_text().splitlines()]
         self.assertEqual(len(calls), 1)
         arguments = calls[0][1]
+        for flag in ("--as-user", "--backup-intent", "--https-only"):
+            self.assertIn(flag, arguments)
+        for flag, value in (("--permissions", "rw"), ("--auth-mode", "login"),
+                            ("--account-name", "testaccount"), ("--name", "replay")):
+            self.assertEqual(arguments[arguments.index(flag) + 1], value)
+        self.assertNotIn("--user-delegation-oid", arguments)
         expiry = datetime.strptime(arguments[arguments.index("--expiry") + 1],
                                    "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
         self.assertGreaterEqual(expiry, before + 3600 - 1)
@@ -276,6 +283,30 @@ class CreateUploadSasTests(unittest.TestCase):
         for minutes in ("0", "-1", "1.5", "not-a-number", "10081", "999999999999999"):
             with self.subTest(minutes=minutes):
                 result = self.run_helper(minutes)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse(Path(self.env["MOCK_CALLS"]).exists())
+
+    def test_validity_boundaries(self):
+        from datetime import datetime, timezone
+
+        for minutes in ("1", "10080"):
+            with self.subTest(minutes=minutes):
+                before = datetime.now(timezone.utc).timestamp()
+                result = self.run_helper(minutes)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                arguments = json.loads(Path(self.env["MOCK_CALLS"]).read_text().splitlines()[-1])[1]
+                expiry = datetime.strptime(arguments[arguments.index("--expiry") + 1],
+                                           "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+                self.assertGreaterEqual(expiry, before + int(minutes) * 60 - 1)
+                self.assertLessEqual(expiry, datetime.now(timezone.utc).timestamp() + int(minutes) * 60)
+
+    def test_invalid_resource_names_never_generate_token(self):
+        for account, share in (("Testaccount", "replay"), ("ab", "replay"),
+                               ("testaccount", "Replay"), ("testaccount", "-replay"),
+                               ("testaccount\n", "replay")):
+            with self.subTest(account=account, share=share):
+                result = self.run_helper(account=account, share=share)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
                 self.assertFalse(Path(self.env["MOCK_CALLS"]).exists())
@@ -302,6 +333,83 @@ class CreateUploadSasTests(unittest.TestCase):
                 result = self.run_helper(SAS_RESULT=token)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
+
+
+class PowerShellCreateUploadSasTests(CreateUploadSasTests):
+    def run_helper(self, *arguments, account="testaccount", share="replay", **environment):
+        parameters = {"StorageAccount": account, "Share": share}
+        if arguments:
+            parameters["ValidityMinutes"] = arguments[0]
+        (self.root / "parameters.json").write_text(json.dumps(parameters))
+        (self.root / "run.ps1").write_text("""
+$ErrorActionPreference = 'Stop'
+$parameters = Get-Content -Raw "$env:MOCK_DIR/parameters.json" | ConvertFrom-Json -AsHashtable
+$before = @{}
+foreach ($name in 'AZURE_STORAGE_SAS_TOKEN', 'AZURE_STORAGE_KEY', 'AZURE_STORAGE_CONNECTION_STRING') {
+    $before[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+try {
+    & $env:TARGET_SCRIPT @parameters
+}
+finally {
+    $restored = @{}
+    foreach ($name in $before.Keys) {
+        $restored[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') -ceq $before[$name]
+    }
+    $restored | ConvertTo-Json | Set-Content "$env:MOCK_DIR/restored.json"
+}
+""")
+        env = dict(self.env, **environment, MOCK_DIR=str(self.root),
+                   TARGET_SCRIPT=str(SCRIPT.parent / "create-upload-sas.ps1"))
+        if shutil.which("pwsh"):
+            command = ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(self.root / "run.ps1")]
+        else:
+            image = os.environ.get("POWERSHELL_TEST_IMAGE")
+            if not image:
+                self.skipTest("Install pwsh or set POWERSHELL_TEST_IMAGE")
+            # The isolated PowerShell image has no Python; record argv for host assertions.
+            (self.root / "az").write_text("""#!/bin/sh
+set -eu
+printf '%s\\0' "$@" > "$MOCK_CALLS.args"
+test -z "${AZURE_STORAGE_SAS_TOKEN:-}"
+test -z "${AZURE_STORAGE_KEY:-}"
+test -z "${AZURE_STORAGE_CONNECTION_STRING:-}"
+if [ -n "${FAIL_SAS:-}" ]; then exit 1; fi
+printf '%s\\n' "${SAS_RESULT-$MOCK_DEFAULT_SAS}"
+""")
+            command = [
+                "docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64",
+                "-v", f"{self.root}:/mock",
+                "-v", f"{SCRIPT.parent / 'create-upload-sas.ps1'}:/repo/create-upload-sas.ps1:ro",
+                "-e", "MOCK_DIR=/mock", "-e", "MOCK_CALLS=/mock/calls.jsonl",
+                "-e", "TARGET_SCRIPT=/repo/create-upload-sas.ps1",
+                "-e", f"MOCK_DEFAULT_SAS={DELEGATION_SAS}",
+            ]
+            for name in ("AZURE_STORAGE_SAS_TOKEN", "AZURE_STORAGE_KEY",
+                         "AZURE_STORAGE_CONNECTION_STRING", "FAIL_SAS", "SAS_RESULT"):
+                if name in env:
+                    command += ["-e", f"{name}={env[name]}"]
+            command += [
+                "--entrypoint", "/bin/sh", image, "-c",
+                'export PATH="/mock:$PATH"; exec pwsh -NoProfile -NonInteractive -File /mock/run.ps1',
+            ]
+        result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=120)
+        recorded = self.root / "calls.jsonl.args"
+        if recorded.exists():
+            args = recorded.read_bytes().decode().split("\0")[:-1]
+            with Path(self.env["MOCK_CALLS"]).open("a") as calls:
+                calls.write(json.dumps(["az", args]) + "\n")
+            recorded.unlink()
+        return result
+
+    def test_restores_credentials_after_success_and_failure(self):
+        for environment in ({}, {"FAIL_SAS": "1"}, {"SAS_RESULT": "invalid"},
+                            {"AZURE_STORAGE_KEY": "", "AZURE_STORAGE_SAS_TOKEN": "",
+                             "AZURE_STORAGE_CONNECTION_STRING": ""}):
+            with self.subTest(environment=environment):
+                self.run_helper(**environment)
+                restored = json.loads((self.root / "restored.json").read_text())
+                self.assertTrue(all(restored.values()), restored)
 
 
 if __name__ == "__main__":

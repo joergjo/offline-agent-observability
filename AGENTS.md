@@ -1,6 +1,6 @@
 # Repository guide
 
-This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Several docs are still stubs (`infra/README.md`, `tools/README.md`, `docs/setup-guide.md`, `docs/running.md`), so check code and configuration before treating a documented capability as implemented.
+This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Several docs are still stubs (`infra/README.md`, `tools/README.md`, `docs/running.md`), so check code and configuration before treating a documented capability as implemented. Deployment and upload guidance is in [`docs/user-guide.md`](docs/user-guide.md).
 
 ## Layout
 
@@ -10,7 +10,7 @@ This solution accelerator shows how agents in disconnected environments record O
 | `compose*.yaml`, `config/` | Local and replay OpenTelemetry Collector setups (see below). |
 | `infra/` | Bicep: `01-foundry`, `02-collector`, `03-development`, shared `modules/`. |
 | `deploy.sh` / `deploy.ps1` | Deploy a scenario selected by its `.bicepparam` file. |
-| `upload-traces.sh` / `.ps1`, `create-upload-sas.sh` | Upload closed trace backups to Azure Files with a user delegation SAS. |
+| `upload-traces.sh` / `.ps1`, `create-upload-sas.sh` / `.ps1` | Issue a user-delegation SAS and upload closed trace backups to Azure Files. |
 | `tools/` | `enable-otlp` (standalone), `register-agents` and `generate-insights` (Python, `uv`). |
 | `tests/` | Offline tests for deployment scripts, Bicep naming, trace upload and collector checkpoint persistence. |
 | `docs/` | User docs (`quickstart.md` is the only substantial one). Put design decisions in `docs/decisions/` and the scenario storyboard in `docs/storyboard.md`. Neither exists yet. |
@@ -47,6 +47,8 @@ The Azure-forwarding routes authenticate with the service principal (`CLIENT_ID`
 - `03-development`: monitoring without Foundry.
 
 `deploy.sh <rg> <file.bicepparam> <location>` (or `deploy.ps1`) picks the scenario from the parameter file. Users copy `template.bicepparam` to a git-ignored `replay.bicepparam`. When the Foundry stage returns outputs, the script deploys `02-collector` with them and then assigns the collector its role on the DCR. `01-foundry` and `03-development` enable OTLP through `modules/monitor.bicep`, so the full flow never calls `tools/enable-otlp`. Keep the vendored sample's provenance (`vendor/`, line endings set in `.gitattributes`) and the stable naming seed. Deployment provisions resources; it does not transfer trace files.
+
+**Deployment outputs:** Keep ARM-style JSON on stdout and the allowlisted non-secret summary on stderr. Use returned Foundry project/model endpoints and the deployment name for subsequent steps; their definitions and model defaults are in the [Foundry guide](infra/01-foundry/README.md#resources-permissions-and-outputs). SAS issuance is separate: both helpers use issuer login and temporarily clear inherited Storage credentials; PowerShell restores them even after failure.
 
 ## Verify changes
 

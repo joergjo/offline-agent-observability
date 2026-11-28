@@ -2,16 +2,16 @@
 
 This guide runs the whole demo on one machine. You deploy Foundry and the cloud collector, record traces from the sample agents with a local collector, upload them to Azure, and ask Foundry to generate Insights from them. Most of the time goes into waiting for the deployment and for ingestion.
 
-It assumes your machine meets the [hardware and software requirements](../README.md#prerequisites), and that you also have:
+It assumes your machine meets the [hardware and software requirements](prerequisites.md), and that you also have:
 
-- `jq` (Bash only) or PowerShell 7.4 or later.
+- `jq` for trace uploads, and Bash or PowerShell 7.4 or later.
 - Ollama running locally with the model pulled: `ollama pull gemma4:26b`.
 - An Azure subscription in which you can create resources and role assignments. The [Foundry deployment README](../infra/01-foundry/README.md#resources-permissions-and-outputs) lists the exact permissions.
 
 Run all commands from the repository root, and keep the same terminal session open so the shell variables carry from one step to the next.
 
 > [!NOTE]
-> The deployment creates billable resources, including a GPT-5 model deployment, Cosmos DB, AI Search and Azure Container Apps. Generating Insights also incurs model charges.
+> The deployment creates billable resources, including a GPT-5.4 model deployment by default, Cosmos DB, AI Search and Azure Container Apps. Generating Insights also incurs model charges.
 
 ## 1. Deploy Foundry and the cloud collector
 
@@ -22,7 +22,7 @@ az login
 cp infra/01-foundry/template.bicepparam infra/01-foundry/replay.bicepparam
 ```
 
-In `replay.bicepparam`, check at least `namePrefix`, `location` and the model settings. Insights needs GPT-5 or newer, so make sure the model has quota in your region. Keep `deploymentSeed` unchanged if you redeploy later. `replay.bicepparam` is git-ignored.
+In `replay.bicepparam`, check at least `namePrefix`, `location` and the model settings. The default is `gpt-5.4`, version `2026-03-05`. Insights needs GPT-5 or newer, so verify model availability and quota in your region. Existing parameter files retain their explicit model settings until you edit them. Keep `deploymentSeed` unchanged if you redeploy later. `replay.bicepparam` is git-ignored.
 
 Deploy and keep the outputs. Use the same region as `location`:
 
@@ -34,21 +34,18 @@ outputs=$(./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam westeu
 $outputs = ./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location westeurope | ConvertFrom-Json
 ```
 
-The script deploys Foundry and monitoring first, then the collector in Azure Container Apps. It then gives the collector permission to publish to the data collection rule. Progress goes to stderr; the deployment outputs are printed as JSON on stdout.
+The script deploys Foundry and monitoring first, then the collector in Azure Container Apps. It then gives the collector permission to publish to the data collection rule. Progress and a non-secret endpoint/model and replay-resource summary go to stderr; the deployment outputs are printed as JSON on stdout.
 
 ## 2. Register the sample agents in Foundry
 
-Build the project endpoint from the outputs and export it:
+Export the returned project endpoint:
 
 ```bash
-account=$(jq -r .foundryAccountName.value <<< "$outputs")
-project=$(jq -r .foundryProjectResourceId.value <<< "$outputs")
-export FOUNDRY_PROJECT_ENDPOINT="https://${account}.services.ai.azure.com/api/projects/${project##*/}"
+export FOUNDRY_PROJECT_ENDPOINT=$(jq -r .foundryProjectEndpoint.value <<< "$outputs")
 ```
 
 ```powershell
-$project = ($outputs.foundryProjectResourceId.value -split '/')[-1]
-$env:FOUNDRY_PROJECT_ENDPOINT = "https://$($outputs.foundryAccountName.value).services.ai.azure.com/api/projects/$project"
+$env:FOUNDRY_PROJECT_ENDPOINT = $outputs.foundryProjectEndpoint.value
 ```
 
 Register the flawed variant of all four sample agents as external agents:
@@ -112,10 +109,12 @@ share=$(jq -r .fileShareName.value <<< "$outputs")
 sas=$(./create-upload-sas.sh "$storage" "$share" 60)
 ```
 
-The last argument is the validity period in minutes (default 60, maximum 10080).
+```powershell
+$sas = ./create-upload-sas.ps1 -StorageAccount $outputs.storageAccountName.value `
+    -Share $outputs.fileShareName.value -ValidityMinutes 60
+```
 
-> [!NOTE]
-> There is no PowerShell version of `create-upload-sas.sh` yet; it will be added shortly. On Windows, run the Bash script from WSL or Git Bash and copy the token into the next step.
+The validity period is in minutes (default 60, maximum 10080). Both helpers print only the token; capture it rather than displaying it, and keep shell tracing, debug logging and terminal transcripts disabled. The issuer needs Storage File Delegator plus file data-access permissions; see the [user guide](user-guide.md#upload-closed-trace-backups).
 
 ## 6. Upload the traces
 
@@ -127,7 +126,7 @@ export AZURE_STORAGE_SAS_TOKEN="$sas"
 ```
 
 ```powershell
-$env:AZURE_STORAGE_SAS_TOKEN = '<token from step 5>'
+$env:AZURE_STORAGE_SAS_TOKEN = $sas
 ./upload-traces.ps1 -StorageAccount $outputs.storageAccountName.value -Share $outputs.fileShareName.value `
     -SourceId site-01 -Backup 'file-exporter/traces-*-size.jsonl'
 ```
@@ -142,12 +141,19 @@ A successful upload does not mean the traces have been ingested yet. Wait until 
 
 ## 8. Generate Insights in Foundry
 
-Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME` is the judge model's deployment name, which is the `modelName` parameter (`gpt-5` by default):
+Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME` is the judge model's deployment name, returned as `foundryModelDeploymentName` (`gpt-5.4` by default):
 
 ```bash
-export FOUNDRY_MODEL_NAME=gpt-5
+export FOUNDRY_MODEL_NAME=$(jq -r .foundryModelDeploymentName.value <<< "$outputs")
 uv sync --project tools/generate-insights
 uv run --project tools/generate-insights tools/generate-insights/generate_insights.py \
+  MiningMaintenanceAgent-cs-maf-flawed
+```
+
+```powershell
+$env:FOUNDRY_MODEL_NAME = $outputs.foundryModelDeploymentName.value
+uv sync --project tools/generate-insights
+uv run --project tools/generate-insights tools/generate-insights/generate_insights.py `
   MiningMaintenanceAgent-cs-maf-flawed
 ```
 

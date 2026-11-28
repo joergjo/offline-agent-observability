@@ -14,9 +14,9 @@ param firstProjectName string = 'offline-agents'
 param projectDescription string = 'Offline agent telemetry replay'
 param displayName string = firstProjectName
 
-param modelName string = 'gpt-5'
+param modelName string = 'gpt-5.4'
 param modelFormat string = 'OpenAI'
-param modelVersion string = '2025-08-07'
+param modelVersion string = '2026-03-05'
 param modelSkuName string = 'GlobalStandard'
 param modelCapacity int = 40
 
@@ -122,9 +122,23 @@ module telemetryReadRoles './vendor/standard-agent-setup/modules-standard/applic
   }
 }
 
+module endpoints './modules/foundry-endpoints.bicep' = {
+  name: '${namePrefix}-foundry-endpoints'
+  params: {
+    accountName: foundry.outputs.accountName
+    projectName: firstProjectName
+  }
+}
+
 output foundryAccountName string = foundry.outputs.accountName
 output foundryAccountResourceId string = foundry.outputs.accountId
 output foundryProjectResourceId string = foundry.outputs.projectId
+output foundryProjectName string = firstProjectName
+output foundryProjectEndpoint string = endpoints.outputs.projectEndpoint
+@description('Azure OpenAI base endpoint; append openai/v1/ for the OpenAI v1 API.')
+output foundryModelEndpoint string = endpoints.outputs.modelEndpoint
+output foundryModelDeploymentName string = modelName
+output foundryModelVersion string = modelVersion
 output applicationInsightsName string = monitor.outputs.applicationInsightsName
 output applicationInsightsResourceId string = monitor.outputs.applicationInsightsResourceId
 output azureMonitorWorkspaceResourceId string = monitor.outputs.azureMonitorWorkspaceResourceId

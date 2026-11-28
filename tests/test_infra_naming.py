@@ -48,7 +48,7 @@ class NamingExpressions:
         if not isinstance(value, str) or not value.startswith("["):
             return value
         expression = value[1:-1]
-        pattern = r"'(?:''|[^'])*'|[a-zA-Z_]\w*|\d+|[(),.]"
+        pattern = r"'(?:''|[^'])*'|[a-zA-Z_]\w*|\d+|[(),.\[\]]"
         tokens = re.findall(pattern, expression)
         if re.sub(pattern + r"|\s+", "", expression):
             raise ValueError(f"Unsupported naming expression: {value}")
@@ -79,10 +79,15 @@ class NamingExpressions:
                         consume(",")
                 consume(")")
                 result = self.functions[token](*args)
-            while position < len(tokens) and tokens[position] == ".":
-                consume(".")
-                result = result[tokens[position]]
-                position += 1
+            while position < len(tokens) and tokens[position] in (".", "["):
+                if tokens[position] == ".":
+                    consume(".")
+                    result = result[tokens[position]]
+                    position += 1
+                else:
+                    consume("[")
+                    result = result[parse()]
+                    consume("]")
             return result
 
         result = parse()
@@ -125,6 +130,66 @@ class InfrastructureNamingTests(unittest.TestCase):
         })
         module = module_with(outer.template, "deployApplicationInsights")
         return outer, module, outer.child(module)
+
+    def test_model_defaults_and_overrides_reach_deployment_and_outputs(self):
+        for parameters, name, version in (
+            ({}, "gpt-5.4", "2026-03-05"),
+            ({"modelName": "custom-model", "modelVersion": "custom-version",
+              "firstProjectName": "custom-project"}, "custom-model", "custom-version"),
+        ):
+            with self.subTest(parameters=parameters):
+                outer, _, foundry = self.foundry("offline-replay", **parameters)
+                account = foundry.child(module_with(foundry.template, "modelName"))
+                deployment = next(resource for resource in account.template["resources"]
+                                  if resource["type"] == "Microsoft.CognitiveServices/accounts/deployments")
+                self.assertEqual(account.evaluate(deployment["name"]),
+                                 f"{resource_name(account, 'Microsoft.CognitiveServices/accounts')}/{name}")
+                self.assertEqual(account.evaluate(deployment["properties"]["model"]["name"]), name)
+                self.assertEqual(account.evaluate(deployment["properties"]["model"]["version"]), version)
+                self.assertEqual(account.evaluate(deployment["sku"]["name"]), "GlobalStandard")
+                self.assertEqual(account.evaluate(deployment["sku"]["capacity"]), 40)
+                for output, expected in (
+                    ("foundryModelDeploymentName", name), ("foundryModelVersion", version),
+                    ("foundryProjectName", parameters.get("firstProjectName", "offline-agents")),
+                ):
+                    self.assertEqual(outer.evaluate(outer.template["outputs"][output]["value"]), expected)
+
+        result = subprocess.run(
+            ["az", "bicep", "build-params", "--file",
+             str(ROOT / "infra/01-foundry/template.bicepparam"), "--stdout"],
+            text=True, capture_output=True, check=True, timeout=120)
+        compiled = json.loads(json.loads(result.stdout)["parametersJson"])
+        self.assertEqual(compiled["parameters"]["modelName"]["value"], "gpt-5.4")
+        self.assertEqual(compiled["parameters"]["modelVersion"]["value"], "2026-03-05")
+
+    def test_foundry_endpoints_use_resource_response_and_propagate_to_outputs(self):
+        outer, foundry_module, foundry = self.foundry("offline-replay")
+        account = foundry.child(module_with(foundry.template, "modelName"))
+        account_name = resource_name(account, "Microsoft.CognitiveServices/accounts")
+        foundry_id = outer.functions["resourceId"](
+            "Microsoft.Resources/deployments", outer.evaluate(foundry_module["name"]))
+        outer.references[foundry_id] = {"outputs": {"accountName": {"value": account_name}}}
+        endpoints_module = module_with(outer.template, "projectName")
+        endpoints = outer.child(endpoints_module)
+        self.assertEqual(endpoints.parameter("accountName"), account_name)
+        self.assertEqual(endpoints.parameter("projectName"), "offline-agents")
+        account_id = endpoints.functions["resourceId"]("Microsoft.CognitiveServices/accounts", account_name)
+        project_id = endpoints.functions["resourceId"](
+            "Microsoft.CognitiveServices/accounts/projects", account_name, "offline-agents")
+        model_endpoint = "https://synthetic.openai.azure.com/"
+        project_endpoint = "https://synthetic.services.ai.azure.com/api/projects/offline-agents"
+        endpoints.references[account_id] = {
+            "endpoints": {"OpenAI Language Model Instance API": model_endpoint}}
+        endpoints.references[project_id] = {"endpoints": {"AI Foundry API": project_endpoint}}
+        values = {name: {"value": endpoints.evaluate(entry["value"])}
+                  for name, entry in endpoints.template["outputs"].items()}
+        endpoints_id = outer.functions["resourceId"](
+            "Microsoft.Resources/deployments", outer.evaluate(endpoints_module["name"]))
+        outer.references[endpoints_id] = {"outputs": values}
+        self.assertEqual(outer.evaluate(outer.template["outputs"]["foundryModelEndpoint"]["value"]),
+                         model_endpoint)
+        self.assertEqual(outer.evaluate(outer.template["outputs"]["foundryProjectEndpoint"]["value"]),
+                         project_endpoint)
 
     def test_deploying_user_receives_foundry_user_on_parent_account(self):
         for principal_id in ("11111111-1111-1111-1111-111111111111",
@@ -376,20 +441,6 @@ class InfrastructureNamingTests(unittest.TestCase):
                     name = collector.evaluate(mount["name"]).split("/")
                     mount_id = collector.functions["resourceId"](mount["type"], *name)
                     self.assertIn(mount_id, [collector.evaluate(value) for value in app["dependsOn"]])
-
-    def test_insights_model_defaults_and_overrides_reach_deployment(self):
-        for overrides, expected in (
-            ({}, ("gpt-5", "2025-08-07")),
-            ({"modelName": "gpt-5-mini", "modelVersion": "2025-08-07"},
-             ("gpt-5-mini", "2025-08-07")),
-        ):
-            with self.subTest(overrides=overrides):
-                _, _, foundry = self.foundry("offline-replay", **overrides)
-                account = foundry.child(module_with(foundry.template, "modelName"))
-                deployment = next(resource for resource in account.template["resources"]
-                                  if resource["type"] == "Microsoft.CognitiveServices/accounts/deployments")
-                model = deployment["properties"]["model"]
-                self.assertEqual((account.evaluate(model["name"]), account.evaluate(model["version"])), expected)
 
     def test_project_identity_gets_foundry_user_at_parent_account_scope(self):
         outer, foundry_module, _ = self.foundry("offline-replay")
