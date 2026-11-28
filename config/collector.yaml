@@ -28,11 +28,3 @@ service:
       receivers: [otlp]
       processors: [batch]
       exporters: [file/traces]
-#    metrics:
-#      receivers: [otlp]
-#      processors: [batch]
-#      exporters: [file/no_rotation]
-#    logs:
-#      receivers: [otlp]
-#      processors: [batch]
-#      exporters: [file/no_rotation]
