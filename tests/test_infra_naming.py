@@ -133,7 +133,7 @@ class InfrastructureNamingTests(unittest.TestCase):
 
     def test_model_defaults_and_overrides_reach_deployment_and_outputs(self):
         for parameters, name, version in (
-            ({}, "gpt-5.4", "2026-03-05"),
+            ({}, "gpt-5.2", "2025-12-11"),
             ({"modelName": "custom-model", "modelVersion": "custom-version",
               "firstProjectName": "custom-project"}, "custom-model", "custom-version"),
         ):
@@ -147,7 +147,7 @@ class InfrastructureNamingTests(unittest.TestCase):
                 self.assertEqual(account.evaluate(deployment["properties"]["model"]["name"]), name)
                 self.assertEqual(account.evaluate(deployment["properties"]["model"]["version"]), version)
                 self.assertEqual(account.evaluate(deployment["sku"]["name"]), "GlobalStandard")
-                self.assertEqual(account.evaluate(deployment["sku"]["capacity"]), 40)
+                self.assertEqual(account.evaluate(deployment["sku"]["capacity"]), 250)
                 for output, expected in (
                     ("foundryModelDeploymentName", name), ("foundryModelVersion", version),
                     ("foundryProjectName", parameters.get("firstProjectName", "offline-agents")),
@@ -159,8 +159,8 @@ class InfrastructureNamingTests(unittest.TestCase):
              str(ROOT / "infra/01-foundry/template.bicepparam"), "--stdout"],
             text=True, capture_output=True, check=True, timeout=120)
         compiled = json.loads(json.loads(result.stdout)["parametersJson"])
-        self.assertEqual(compiled["parameters"]["modelName"]["value"], "gpt-5.4")
-        self.assertEqual(compiled["parameters"]["modelVersion"]["value"], "2026-03-05")
+        self.assertEqual(compiled["parameters"]["modelName"]["value"], "gpt-5.2")
+        self.assertEqual(compiled["parameters"]["modelVersion"]["value"], "2025-12-11")
 
     def test_foundry_endpoints_use_resource_response_and_propagate_to_outputs(self):
         outer, foundry_module, foundry = self.foundry("offline-replay")

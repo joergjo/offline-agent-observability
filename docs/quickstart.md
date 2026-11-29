@@ -11,7 +11,7 @@ It assumes your machine meets the [hardware and software requirements](prerequis
 Each step shows the commands for Bash on macOS (**bash**) and for PowerShell on Windows (**pwsh**). A block marked **bash or pwsh** works in both. After step 1, run all commands from the repository root, and keep the same terminal session open so the shell variables carry from one step to the next.
 
 > [!NOTE]
-> The deployment creates billable resources, including a GPT-5.4 model deployment by default, Cosmos DB, AI Search and Azure Container Apps. Generating Insights also incurs model charges.
+> The deployment creates billable resources, including a GPT-5.2 model deployment by default, Cosmos DB, AI Search and Azure Container Apps. Generating Insights also incurs model charges.
 
 ## 1. Clone the repository
 
@@ -40,7 +40,7 @@ az login
 Copy-Item infra\01-foundry\template.bicepparam infra\01-foundry\replay.bicepparam
 ```
 
-In `replay.bicepparam`, check at least `namePrefix`, `location` and the model settings. The default is `gpt-5.4`, version `2026-03-05`. Insights needs GPT-5 or newer, so verify model availability and quota in your region. Existing parameter files retain their explicit model settings until you edit them. Keep `deploymentSeed` unchanged if you redeploy later. `replay.bicepparam` is git-ignored.
+In `replay.bicepparam`, check at least `namePrefix`, `location` and the model settings. The default is `gpt-5.2`, version `2025-12-11`, with a rate limit of 250,000 tokens per minute (`modelCapacity = 250`). Insights needs GPT-5 or newer, so verify model availability and quota in your region. Existing parameter files retain their explicit model settings until you edit them. Keep `deploymentSeed` unchanged if you redeploy later. `replay.bicepparam` is git-ignored.
 
 Before you deploy for the first time, update the Azure CLI's Bicep tooling to the latest version:
 
@@ -219,7 +219,7 @@ Once ingested, select one of the agents you have run to see its traces.
 
 ## 9. Generate Insights in Foundry
 
-Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME` is the judge model's deployment name, returned as `foundryModelDeploymentName` (`gpt-5.4` by default):
+Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME` is the judge model's deployment name, returned as `foundryModelDeploymentName` (`gpt-5.2` by default):
 
 **bash**
 

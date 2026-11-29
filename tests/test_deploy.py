@@ -33,8 +33,8 @@ FOUNDRY = outputs(
     dataCollectionRuleResourceId=DCR,
     foundryProjectEndpoint="https://offline-foundry.services.ai.azure.com/api/projects/offline-agents",
     foundryModelEndpoint="https://offline-foundry.openai.azure.com/",
-    foundryModelDeploymentName="gpt-5.4",
-    foundryModelVersion="2026-03-05",
+    foundryModelDeploymentName="gpt-5.2",
+    foundryModelVersion="2025-12-11",
 )
 COLLECTOR = outputs(
     collectorPrincipalId=PRINCIPAL,

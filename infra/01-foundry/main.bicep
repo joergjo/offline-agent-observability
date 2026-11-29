@@ -14,11 +14,12 @@ param firstProjectName string = 'offline-agents'
 param projectDescription string = 'Offline agent telemetry replay'
 param displayName string = firstProjectName
 
-param modelName string = 'gpt-5.4'
+param modelName string = 'gpt-5.2'
 param modelFormat string = 'OpenAI'
-param modelVersion string = '2026-03-05'
+param modelVersion string = '2025-12-11'
 param modelSkuName string = 'GlobalStandard'
-param modelCapacity int = 40
+// GlobalStandard capacity is in units of 1,000 tokens per minute: 250 = 250,000 TPM.
+param modelCapacity int = 250
 
 @description('Optional existing AI Search service ARM resource ID.')
 param aiSearchResourceId string = ''

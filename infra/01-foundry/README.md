@@ -32,13 +32,15 @@ resource group's actual location. Bicep's strict enum typing prevents using
 `resourceGroup().location` directly as the sample's region input.
 
 Verify availability and subscription quota for the configured model, version,
-SKU, and capacity. This wrapper defaults to GPT-5.4, version `2026-03-05`,
-`GlobalStandard`, capacity `40`. Region constraints do not guarantee model
+SKU, and capacity. This wrapper defaults to GPT-5.2, version `2025-12-11`,
+`GlobalStandard`, capacity `250`. Capacity is in units of 1,000 tokens per
+minute, so the default rate limit is 250,000 tokens per minute; the
+deployment fails if your subscription's quota for the model is lower. Region constraints do not guarantee model
 availability, access, or quota. GPT-5 or a newer GPT model is required for
 [on-demand Insights](../../tools/generate-insights/README.md). The vendored
 sample's defaults are unchanged; this wrapper and its example parameters
 override them. Existing parameter files retain their explicit model/version;
-edit both values to select GPT-5.4. GPT-4.1 must be updated to a compatible
+edit both values to select GPT-5.2. GPT-4.1 must be updated to a compatible
 model/version for Insights. Changing the model
 creates a new deployment; it does not delete the old one.
 

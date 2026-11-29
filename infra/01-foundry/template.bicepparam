@@ -19,8 +19,9 @@ param deploymentSeed = 'v1'
 param firstProjectName = 'offline-agents'
 
 // Verify model availability and quota in the chosen resource-group region.
-param modelName = 'gpt-5.4'
+param modelName = 'gpt-5.2'
 param modelFormat = 'OpenAI'
-param modelVersion = '2026-03-05'
+param modelVersion = '2025-12-11'
 param modelSkuName = 'GlobalStandard'
-param modelCapacity = 40
+// Rate limit in units of 1,000 tokens per minute: 250 = 250,000 TPM.
+param modelCapacity = 250
