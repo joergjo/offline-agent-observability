@@ -8,5 +8,6 @@ Each record states one design decision, its context, its consequences and the al
 | [0002](0002-host-replay-collector-in-container-apps.md) | Host the replay collector as a single-replica Azure Container Apps app | Accepted |
 | [0003](0003-azure-files-share-for-trace-handover.md) | Hand trace files to the replay collector through an Azure Files share | Accepted |
 | [0004](0004-demo-uploader-with-user-delegation-sas.md) | Ship demo upload scripts that use a user delegation SAS | Accepted |
+| [0005](0005-compact-the-persistent-replay-export-queue.md) | Compact the persistent replay export queue after a backlog drains | Accepted |
 
 To add a record, copy [`adr-template.md`](adr-template.md) to the next free number and add a row to the table above.

@@ -24,6 +24,12 @@ extensions:
     directory: /var/lib/otelcol/exporter-state
     create_directory: true
     fsync: true
+    compaction:
+      on_rebound: true
+      directory: /var/lib/otelcol/exporter-state/compaction
+      rebound_needed_threshold_mib: 32
+      rebound_trigger_threshold_mib: 8
+      check_interval: 5s
   azure_auth:
     managed_identity: {}
     scopes: [https://monitor.azure.com/.default]

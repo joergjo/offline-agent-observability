@@ -36,6 +36,8 @@ class OtlpHandler(BaseHTTPRequestHandler):
         ]
         with self.server.lock:
             status = self.server.status
+            if any(span["name"] in self.server.reject_names for span in spans):
+                status = 503
             self.server.attempts += 1
             if status == 200:
                 self.server.accepted.extend(span["name"] for span in spans)
@@ -156,6 +158,7 @@ def exporting_collector(test, config, status=503, queue=None):
     server = ThreadingHTTPServer(("0.0.0.0", 0), OtlpHandler)
     server.lock = threading.Lock()
     server.status = status
+    server.reject_names = set()
     server.attempts = 0
     server.accepted = []
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -368,6 +371,66 @@ class ReceiverPersistenceTests(unittest.TestCase):
                 self.assertEqual(collector.metric("otelcol_receiver_refused_spans"), 0)
                 self.assertTrue(source.exists())
                 collector.stop()
+
+    def test_rebound_compaction_preserves_pending_exports(self):
+        for config in ("collector.intake.yaml", "collector.aca.yaml"):
+            with self.subTest(config=config), exporting_collector(self, config) as (
+                collector, server
+            ):
+                expected = [f"compact-{number}" for number in range(1, 161)]
+                source = collector.inbox / "traces-compaction.jsonl"
+                with source.open("w") as stream:
+                    for number, name in enumerate(expected, 1):
+                        stream.write(record(name, number, "q" * (256 * 1024)))
+                collector.start()
+                collector.wait_for(lambda: server.attempts >= 2 and
+                                   collector.metric("otelcol_receiver_accepted_spans") == 160)
+                databases = [
+                    path for path in (collector.state / "exporter-state").iterdir()
+                    if path.is_file()
+                ]
+                self.assertEqual(len(databases), 1)
+                database = databases[0]
+                allocated_size = database.stat().st_size
+                self.assertGreaterEqual(allocated_size, 32 * 1024 * 1024)
+                self.assertGreater(collector.metric("otelcol_exporter_queue_size"),
+                                   8 * 1024 * 1024)
+                deadline = time.monotonic() + 6
+                collector.wait_for(lambda: time.monotonic() >= deadline)
+                self.assertNotIn("finished compaction", collector.log_path.read_text())
+
+                held = set(expected[-8:])
+                with server.lock:
+                    server.reject_names = held
+                    server.status = 200
+                collector.wait_for(lambda: "finished compaction" in
+                                   collector.log_path.read_text())
+                self.assertLess(database.stat().st_size, allocated_size)
+                self.assertTrue(held.isdisjoint(server.accepted))
+                self.assertGreater(len(server.accepted), 0)
+                self.assertTrue(source.exists())
+                self.assertTrue((collector.state / "exporter-state" / "compaction").is_dir())
+                self.assertNotIn("compaction failure", collector.log_path.read_text())
+                with server.lock:
+                    server.reject_names.clear()
+                collector.wait_for(lambda: sorted(server.accepted) == sorted(expected))
+                with source.open("a") as stream:
+                    stream.write(record("after-compaction", 161))
+                expected.append("after-compaction")
+                collector.wait_for(lambda: sorted(server.accepted) == sorted(expected))
+                collector.stop()
+                self.assertEqual(sorted(server.accepted), sorted(expected))
+
+                collector.start()
+                (collector.inbox / "traces-after-restart.jsonl").write_text(
+                    record("after-compaction-restart", 162)
+                )
+                expected.append("after-compaction-restart")
+                collector.wait_for(lambda: sorted(server.accepted) == sorted(expected))
+                self.assertEqual(collector.metric("otelcol_exporter_enqueue_failed_spans"), 0)
+                self.assertTrue(source.exists())
+                collector.stop()
+                self.assertEqual(sorted(server.accepted), sorted(expected))
 
 
 if __name__ == "__main__":

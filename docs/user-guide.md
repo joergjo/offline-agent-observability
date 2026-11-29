@@ -326,6 +326,19 @@ metrics, particularly `otelcol_exporter_queue_size`,
 `otelcol_exporter_send_failed_spans`, and `otelcol_receiver_refused_spans`.
 Prometheus counter names can include a `_total` suffix.
 
+The exporter database uses rebound compaction to reclaim unused space after a
+backlog drains. The extension compares total database size with estimated live
+data, rather than using the queue metric alone. [ADR 0005](decisions/0005-compact-the-persistent-replay-export-queue.md#decision-details)
+records the configured thresholds and check interval.
+
+The extension creates `/var/lib/otelcol/exporter-state/compaction` for temporary
+databases on the same mounted filesystem as the queue. It pauses database access
+while compacting, and needs space for both the original and compacted database.
+Collector logs report `finished compaction` on success or `compaction failure`
+on a failed attempt. Startup compaction and startup scratch-file cleanup are
+disabled. Interrupted compaction can leave scratch files in that directory.
+Compaction does not delete uploaded traces or receiver checkpoints.
+
 This improves crash recovery for queued records, but does not guarantee lossless
 replay. In the pinned Collector v0.165.0, the OTLP JSON File Receiver
 [records parsing and downstream errors but returns success to the file reader](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/receiver/otlpjsonfilereceiver/file.go).
@@ -348,5 +361,7 @@ They run the pinned Collector with synthetic traces and local output or a local
 HTTP endpoint instead of Azure authentication/export. Both receiver configs
 are exercised through container recreation, queued export recovery after abrupt
 termination, transient and permanent rejection, queue saturation, malformed
-input, appended input, and newly arrived files. These tests do not establish
-Azure SMB compatibility or Azure ingestion.
+input, appended input, and newly arrived files. They also measure database
+shrinkage during rebound compaction while some exports remain pending, then
+verify their delivery and a subsequent restart. These tests do not establish
+Azure SMB compatibility, crash consistency during compaction, or Azure ingestion.
