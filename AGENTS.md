@@ -7,7 +7,7 @@ This solution accelerator shows how agents in disconnected environments record O
 | Path | Purpose |
 | --- | --- |
 | `sample-agents/` | Four sample agents of the same scenario: C# Agent Framework (`demo-agent-cs-maf`), Go Genkit (`demo-agent-go-genkit`), Go ADK (`demo-agent-go-adk`), Python LangChain (`demo-agent-py-langchain`). Index in [`sample-agents/README.md`](sample-agents/README.md), scenario overview in [`docs/sample-agents.md`](docs/sample-agents.md); each sample has its own README. |
-| `compose*.yaml`, `config/` | Local and replay OpenTelemetry Collector setups (see below). |
+| `compose*.yaml`, `otel-collector-config/` | Local and replay OpenTelemetry Collector setups (see below). |
 | `infra/` | Bicep: `01-foundry`, `02-collector`, `03-development`, shared `modules/`. |
 | `deploy.sh` / `deploy.ps1` | Deploy a scenario selected by its `.bicepparam` file. |
 | `upload-traces.sh` / `.ps1`, `create-upload-sas.sh` / `.ps1` | Issue a user-delegation SAS and upload closed trace backups to Azure Files. |
@@ -70,7 +70,7 @@ Skills live in `.agents/skills/`, are linked into `.claude/skills/` and are pinn
 
 - Microsoft Agent Framework: C# sample
 - Genkit Go: Genkit sample
-- OpenTelemetry Collector: `config/`, compose files
+- OpenTelemetry Collector: `otel-collector-config/`, compose files
 - Microsoft Foundry: Foundry code, registration, Insights
 - Azure Monitor, Azure Container Apps, Azure Files, Azure Blob Storage: `infra/` and the upload scripts
 

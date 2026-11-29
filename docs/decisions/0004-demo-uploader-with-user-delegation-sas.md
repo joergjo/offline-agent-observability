@@ -30,7 +30,7 @@ The `.tmp` name does not match the receiver's `traces-*.jsonl` pattern, so the c
 - Repeating an upload is safe: the content hash makes the name stable, and existing files are skipped.
 - The uploader needs the Azure CLI and an Entra sign-in with file data permissions when it creates the token.
 - A failed rename can leave a `.tmp` file on the share, and the script reports it. Cleaning it up is manual.
-- The scripts check records against 1 MiB, the receiver's default record limit, while `config/collector.aca.yaml` raises `max_log_size` to 16 MiB. The scripts are therefore stricter than the deployed receiver.
+- The scripts check records against 1 MiB, the receiver's default record limit, while `otel-collector-config/collector.aca.yaml` raises `max_log_size` to 16 MiB. The scripts are therefore stricter than the deployed receiver.
 - Uploads use the storage account's public endpoint, so public network access stays enabled (ADR 0003).
 
 ## Alternatives considered

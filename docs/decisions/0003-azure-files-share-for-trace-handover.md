@@ -44,4 +44,4 @@ Azure Container Apps also supports NFS. We didn't consider NFS since Azure Files
 
 - `infra/modules/storage.bicep:11-55`: share name, protocol, Shared Key and network settings.
 - `infra/modules/collector.bicep:58-82, 118-146`: the two environment storage definitions and volume mounts.
-- `config/collector.aca.yaml:3, 16`: the receiver's include pattern and checkpoint directory.
+- `otel-collector-config/collector.aca.yaml:3, 16`: the receiver's include pattern and checkpoint directory.

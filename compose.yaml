@@ -6,6 +6,6 @@ services:
     ports:
       - "4317:4317"
     volumes:
-      - ./config/collector.yaml:/conf/collector-config.yaml:ro
+      - ./otel-collector-config/collector.yaml:/conf/collector-config.yaml:ro
       - ./file-exporter:/file-exporter:rwz
     restart: unless-stopped

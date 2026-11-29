@@ -21,7 +21,7 @@ Container Apps meets these needs as a managed service for containers, and they h
 - `minReplicas: 1` and `maxReplicas: 1`, with `activeRevisionsMode: Single`.
 - No ingress. The collector only reads files and sends traces out.
 - A system-assigned managed identity. The deployment scripts grant it Monitoring Metrics Publisher on the data collection rule, and the `azure_auth` extension uses it to authenticate the OTLP/HTTP exporter.
-- The collector image pinned by digest, and its configuration loaded from `config/collector.aca.yaml` into an environment variable at deployment time.
+- The collector image pinned by digest, and its configuration loaded from `otel-collector-config/collector.aca.yaml` into an environment variable at deployment time.
 - An environment in a custom virtual network, so the file share mounts use a private endpoint. The [setup guide](../user-guide.md) owns the network layout.
 
 ## Consequences
@@ -48,4 +48,4 @@ Azure App Service for containers was rejected because it is built for HTTP appli
 - `infra/modules/collector.bicep:84-149`: app definition, scale rule, identity, mounts.
 - `infra/modules/network.bicep`: virtual network and Azure Files private endpoint.
 - `deploy.sh`: role assignment on the data collection rule.
-- `config/collector.aca.yaml:19-31`: `azure_auth` and the OTLP/HTTP exporter.
+- `otel-collector-config/collector.aca.yaml:19-31`: `azure_auth` and the OTLP/HTTP exporter.

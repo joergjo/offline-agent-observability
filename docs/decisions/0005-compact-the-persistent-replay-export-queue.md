@@ -17,7 +17,7 @@ The File Storage extension uses bbolt, where removing entries leaves pages avail
 
 ## Decision details
 
-`file_storage/exporter` in `config/collector.aca.yaml` and `config/collector.intake.yaml` has the same policy:
+`file_storage/exporter` in `otel-collector-config/collector.aca.yaml` and `otel-collector-config/collector.intake.yaml` has the same policy:
 
 | Setting | Value | Purpose |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Deleting database files is not a compaction mechanism: it discards pending expor
 
 ## Evidence
 
-- `config/collector.aca.yaml:23-32`, `config/collector.intake.yaml:21-30`: exporter storage, compaction directory, thresholds, and check interval.
+- `otel-collector-config/collector.aca.yaml:23-32`, `otel-collector-config/collector.intake.yaml:21-30`: exporter storage, compaction directory, thresholds, and check interval.
 - `infra/modules/collector.bicep:71-82, 118-146`: the writable state mount and its filesystem permissions.
 - `tests/test_receiver_persistence.py:375-437`: no compaction while the backlog remains large, measured database shrinkage with held exports, subsequent delivery, and restart recovery for both configurations.
 - [File Storage README at v0.165.0](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/storage/filestorage/README.md): compaction settings and disabled startup defaults.

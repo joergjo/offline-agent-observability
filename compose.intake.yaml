@@ -2,7 +2,7 @@ services:
 
   collector:
     volumes:
-      - ./config/collector.intake.yaml:/conf/collector-config.yaml:ro
+      - ./otel-collector-config/collector.intake.yaml:/conf/collector-config.yaml:ro
       - ./inbox:/inbox:ro,z
       - ./collector-state:/var/lib/otelcol:rw,z
     environment:

@@ -15,11 +15,11 @@ The guiding principle of the accelerator is to combine existing tools instead of
 
 ## Decision details
 
-The local collector receives OTLP/gRPC on port 4317 and writes `traces-demo-agent.jsonl` in JSON format. It rotates the file at 1 MB and keeps at most 100 rotated backups (`config/collector.yaml:13-20`). A rotated backup is named `traces-demo-agent-<timestamp>-size.jsonl` and is never written again, which makes it safe to transfer.
+The local collector receives OTLP/gRPC on port 4317 and writes `traces-demo-agent.jsonl` in JSON format. It rotates the file at 1 MB and keeps at most 100 rotated backups (`otel-collector-config/collector.yaml:13-20`). A rotated backup is named `traces-demo-agent-<timestamp>-size.jsonl` and is never written again, which makes it safe to transfer.
 
 1 MB was chosen as a small size that rotates often enough to demonstrate the end-to-end flow. The `file` exporter can write larger files, and sites with high trace volume or long offline periods may need larger limits.
 
-The Azure collector reads `traces-*.jsonl` from its file share, polls every 10 seconds, starts at the beginning of each new file and keeps its read position in `file_storage` (`config/collector.aca.yaml:1-18`). ADR 0002 covers where that collector runs and ADR 0003 covers the share.
+The Azure collector reads `traces-*.jsonl` from its file share, polls every 10 seconds, starts at the beginning of each new file and keeps its read position in `file_storage` (`otel-collector-config/collector.aca.yaml:1-18`). ADR 0002 covers where that collector runs and ADR 0003 covers the share.
 
 Only the traces pipeline is enabled. Metrics and logs can be collected and exported in the same way, but the solution accelerator focuses on traces since they provide the most insight.
 
@@ -38,7 +38,7 @@ A custom uploader or ingestion service was rejected because it would add code to
 
 ## Evidence
 
-- `config/collector.yaml`: local receiver, `file/traces` exporter, rotation limits.
-- `config/collector.aca.yaml`: `otlp_json_file` receiver and `file_storage/receiver` extension.
-- `config/collector.intake.yaml`: the same replay pattern for local testing, reading `/inbox/traces-*.jsonl`.
+- `otel-collector-config/collector.yaml`: local receiver, `file/traces` exporter, rotation limits.
+- `otel-collector-config/collector.aca.yaml`: `otlp_json_file` receiver and `file_storage/receiver` extension.
+- `otel-collector-config/collector.intake.yaml`: the same replay pattern for local testing, reading `/inbox/traces-*.jsonl`.
 - `compose.yaml`, `infra/modules/collector.bicep:11`: collector image version.

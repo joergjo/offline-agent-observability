@@ -25,10 +25,10 @@ paths. Source files are not automatically deleted.
 | Component | Runs at | Defined in |
 | --- | --- | --- |
 | Sample agents | Site | `sample-agents/` |
-| Local collector | Site | `compose.yaml`, `config/collector.yaml` |
+| Local collector | Site | `compose.yaml`, `otel-collector-config/collector.yaml` |
 | SAS and upload scripts | Site, when connected | `create-upload-sas.*`, `upload-traces.*` |
 | `replay` file share | Azure | `infra/modules/storage.bicep` |
-| Replay collector | Azure Container Apps | `infra/modules/collector.bicep`, `config/collector.aca.yaml` |
+| Replay collector | Azure Container Apps | `infra/modules/collector.bicep`, `otel-collector-config/collector.aca.yaml` |
 | Virtual network and private endpoint | Azure | `infra/modules/network.bicep` |
 | Application Insights and data collection rule | Azure | `infra/modules/monitor.bicep` |
 | Foundry project and judge model | Azure | `infra/01-foundry/` |

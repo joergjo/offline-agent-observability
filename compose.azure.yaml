@@ -2,7 +2,7 @@ services:
 
   collector:
     volumes:
-      - ./config/collector.azure.yaml:/conf/collector-config.yaml:ro
+      - ./otel-collector-config/collector.azure.yaml:/conf/collector-config.yaml:ro
     environment:
       - CLIENT_ID=${CLIENT_ID}
       - CLIENT_SECRET=${CLIENT_SECRET}

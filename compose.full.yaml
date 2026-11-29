@@ -6,7 +6,7 @@ services:
     ports:
       - "4317:4317"
     volumes:
-      - ./config/collector.yaml:/conf/collector-config.yaml:ro
+      - ./otel-collector-config/collector.yaml:/conf/collector-config.yaml:ro
       - ./file-exporter:/file-exporter:rwz
     restart: unless-stopped
 
@@ -14,7 +14,7 @@ services:
     image: otel/opentelemetry-collector-contrib:0.165.0
     command: [ "--config=/conf/collector-config.yaml" ]
     volumes:
-      - ./config/collector.intake.yaml:/conf/collector-config.yaml:ro
+      - ./otel-collector-config/collector.intake.yaml:/conf/collector-config.yaml:ro
       - ./inbox:/inbox:ro,z
       - ./collector-state:/var/lib/otelcol:rw,z
     environment:
