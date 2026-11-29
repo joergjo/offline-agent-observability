@@ -7,8 +7,8 @@ change its Log Analytics association, or alter local-authentication settings.
 
 ## Run
 
-Sign in using Azure CLI (`az login`). Bash requires `jq` and runs on macOS/Linux
-(or WSL); PowerShell requires version 7.4 or later. Both require Azure CLI.
+Sign in using Azure CLI (`az login`). Bash requires `jq` and runs on macOS;
+PowerShell requires version 7.4 or later. Both require Azure CLI.
 
 ```bash
 APP_INSIGHTS_ID='/subscriptions/<subscription-id>/resourceGroups/<group>/providers/Microsoft.Insights/components/<app>'

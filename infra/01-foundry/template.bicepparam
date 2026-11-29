@@ -11,7 +11,7 @@ param namePrefix = 'offline-replay'
 
 // Required by the pinned sample's region constraints. Normally match the
 // resource-group location passed to the root deployment script.
-param location = 'westeurope'
+param location = 'swedencentral'
 
 // Keep unchanged on reruns. Changing this selects new Foundry resource names.
 param deploymentSeed = 'v1'

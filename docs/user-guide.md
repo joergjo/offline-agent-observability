@@ -48,6 +48,9 @@ The option assumes that:
 - Your Foundry project is connected to an Application Insights resource. Foundry reads agent traces from that resource.
 - That Application Insights resource has OTLP ingestion enabled. The collector exports to its OTLP traces endpoint, and the deployment does not enable it.
 
+You can enable OTLP ingestion on an existing Application Insights resource directly in the Azure portal, or with the [enable-OTLP tool](../tools/enable-otlp/README.md). The tool prints the two values the collector needs: the OTLP traces endpoint and the DCR resource ID. Use those values in `replay.bicepparam` and deploy:
+
+```bash
 To enable OTLP ingestion and read the two values the collector needs, run the [enable-OTLP tool](../tools/enable-otlp/README.md) with the resource ID of the Application Insights resource:
 
 ```bash
@@ -57,6 +60,9 @@ To enable OTLP ingestion and read the two values the collector needs, run the [e
 ```powershell
 ./tools/enable-otlp/enable-otlp.ps1 -ApplicationInsightsResourceId '/subscriptions/<subscription-id>/resourceGroups/<group>/providers/Microsoft.Insights/components/<app>'
 ```
+
+> [!NOTE]
+> Both the enable-OTLP tool and the [Application Insights Bicep code](../infra/modules/monitor.bicep) have been reengineered from the Azure portal's API calls. There is an [official ARM template](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion#deploy-the-data-collection-endpoint-and-rule) for enabling OTLP ingestion, but it does not update the Application Insights resource so that OTLP ingestion capabilities are reflected in the Azure portal.
 
 If OTLP ingestion is already enabled, the tool keeps the existing Azure Monitor workspace link and only prints the values. Copy `infra/02-collector/template.bicepparam` to `replay.bicepparam` and set:
 
@@ -69,11 +75,11 @@ If OTLP ingestion is already enabled, the tool keeps the existing Azure Monitor 
 Both values must come from the same Application Insights resource. Then deploy:
 
 ```bash
-./deploy.sh offline-replay ./infra/02-collector/replay.bicepparam westeurope
+./deploy.sh offline-replay ./infra/02-collector/replay.bicepparam swedencentral
 ```
 
 ```powershell
-./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector/replay.bicepparam -Location westeurope
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector/replay.bicepparam -Location swedencentral
 ```
 
 The DCR can be in another resource group or a managed resource group; you still need permission to assign roles on it. The new Log Analytics workspace holds only the collector's Container Apps logs, not the replayed traces.
@@ -95,12 +101,12 @@ Because there is no Foundry project, traces reach Application Insights but no In
 
 ```bash
 cp infra/03-development/template.bicepparam infra/03-development/replay.bicepparam
-outputs=$(./deploy.sh offline-dev ./infra/03-development/replay.bicepparam westeurope)
+outputs=$(./deploy.sh offline-dev ./infra/03-development/replay.bicepparam swedencentral)
 ```
 
 ```powershell
 Copy-Item infra/03-development/template.bicepparam infra/03-development/replay.bicepparam
-$outputs = ./deploy.ps1 -ResourceGroup offline-dev -ParametersFile ./infra/03-development/replay.bicepparam -Location westeurope | ConvertFrom-Json
+$outputs = ./deploy.ps1 -ResourceGroup offline-dev -ParametersFile ./infra/03-development/replay.bicepparam -Location swedencentral | ConvertFrom-Json
 ```
 
 Keep `traceEndpoint` and `dataCollectionRuleResourceId` from the outputs.
@@ -137,7 +143,7 @@ mkdir -p inbox collector-state
 docker compose -f compose.full.yaml up -d
 ```
 
-On Linux, make `collector-state` writable for the collector image's user: `sudo chown 10001:10001 collector-state`. Keep `collector-state` for as long as you test: it holds the read positions and pending exports, and an empty directory makes the collector read every file in `inbox` again.
+Keep `collector-state` for as long as you test: it holds the read positions and pending exports, and an empty directory makes the collector read every file in `inbox` again.
 
 ### 4. Record traces and hand them over
 

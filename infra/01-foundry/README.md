@@ -13,11 +13,11 @@ Copy `template.bicepparam` to `replay.bicepparam` and edit it. From the reposito
 root:
 
 ```bash
-./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam westeurope
+./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam swedencentral
 ```
 
 ```powershell
-./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location westeurope
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location swedencentral
 ```
 
 Azure CLI is required; Bash also needs `jq`, and PowerShell needs 7.0 or later.

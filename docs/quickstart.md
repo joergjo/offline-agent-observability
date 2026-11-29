@@ -27,11 +27,11 @@ In `replay.bicepparam`, check at least `namePrefix`, `location` and the model se
 Deploy and keep the outputs. Use the same region as `location`:
 
 ```bash
-outputs=$(./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam westeurope)
+outputs=$(./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam swedencentral)
 ```
 
 ```powershell
-$outputs = ./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location westeurope | ConvertFrom-Json
+$outputs = ./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location swedencentral | ConvertFrom-Json
 ```
 
 The script deploys Foundry and monitoring first, then the collector in Azure Container Apps. It then gives the collector permission to publish to the data collection rule. Progress and a non-secret endpoint/model and replay-resource summary go to stderr; the deployment outputs are printed as JSON on stdout.

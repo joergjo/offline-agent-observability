@@ -12,13 +12,13 @@ and DCR resource ID.
 For Foundry + collector, copy infra/01-foundry/template.bicepparam to
 infra/01-foundry/replay.bicepparam and configure location, model and naming seed.
 .EXAMPLE
-./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/03-development/replay.bicepparam -Location westeurope
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/03-development/replay.bicepparam -Location swedencentral
 Run from the repository root to deploy the development setup without Foundry.
 .EXAMPLE
-./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector/replay.bicepparam -Location westeurope
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/02-collector/replay.bicepparam -Location swedencentral
 Run from the repository root to deploy the collector against an existing destination.
 .EXAMPLE
-./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location westeurope
+./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location swedencentral
 Deploys Foundry and monitoring first, then reuses the collector template.
 #>
 param(
