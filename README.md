@@ -12,7 +12,7 @@ For cloud-based agents, observability can be easy to implement. Many popular age
 
 However, what if an agent is deployed in an environment with no standing access to the Internet? On the one hand, this means an agent has to use a locally deployed large language model and a suitable runtime. On the other hand, the agent must still be observable regardless of any technical constraints imposed by its environments. This solution accelerator demonstrates how to implement observability for agents running in such disconnected environments.
 
-## Solution Overview
+## Solution overview
 
 What is a _disconnected_ environment? For the purpose of this solution accelerator, it is any runtime environment that does not provide AI agents (standing) access to the Internet. A disconnected environment could be a mine, a factory, or a ship. These environments typically have only limited IT personnel on site, and the personnel may not have the expertise to operate a locally installed observability backend.
 
@@ -32,7 +32,7 @@ The repository contains all required building blocks to implement observability 
 - [Tools](./tools/README.md) to register the sample agents in Foundry and to generate insights from the uploaded traces.
 - [Sample agents](./sample-agents/README.md) that send their traces to a local OpenTelemetry collector. The included sample agents implement the same agentic capabilities, but are built using different agent frameworks and programming languages.
 
-## Getting Started
+## Getting started
 
 To demonstrate the end-to-end flow, the solution accelerator provides a reference implementation that uses your local development machine as disconnected environment running one or more agents with a locally installed LLM. The sample agents are configured to export traces to a locally running OpenTelemetry collector. Hence, there is no need to actually take your machine offline. All sample agents use Ollama as the LLM provider and Google's `gemma4:26b` model. 
 
