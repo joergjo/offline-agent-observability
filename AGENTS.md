@@ -1,6 +1,6 @@
 # Repository guide
 
-This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Some docs are still stubs (`docs/running.md`), so check code and configuration before treating a documented capability as implemented. Deployment and upload guidance is in [`docs/user-guide.md`](docs/user-guide.md).
+This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Check code and configuration before treating a documented capability as implemented. Deployment and upload guidance is in [`docs/user-guide.md`](docs/user-guide.md).
 
 ## Layout
 
