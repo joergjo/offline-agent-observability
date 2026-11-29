@@ -4,14 +4,22 @@ receivers:
       - /inbox/traces-*.jsonl
     start_at: beginning
     poll_interval: 10s
+    max_concurrent_files: 4
     storage: file_storage/receiver
 
 processors:
-  batch:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
 
 extensions:
   file_storage/receiver:
     directory: /var/lib/otelcol/receiver-state
+    create_directory: true
+    fsync: true
+  file_storage/exporter:
+    directory: /var/lib/otelcol/exporter-state
     create_directory: true
     fsync: true
   azure_auth:
@@ -29,14 +37,27 @@ exporters:
     metrics_endpoint: "${env:METRICS_ENDPOINT}"
     auth:
       authenticator: azure_auth
+    retry_on_failure:
+      max_elapsed_time: 0s
+    sending_queue:
+      enabled: true
+      storage: file_storage/exporter
+      sizer: bytes
+      queue_size: 67108864
+      num_consumers: 2
+      block_on_overflow: true
+      batch:
+        flush_timeout: 200ms
+        min_size: 65536
+        max_size: 1048576
 
 service:
   telemetry:
     logs:
       level: debug
-  extensions: [health_check, azure_auth, file_storage/receiver]
+  extensions: [health_check, azure_auth, file_storage/receiver, file_storage/exporter]
   pipelines:
     traces:
       receivers: [otlp_json_file]
-      processors: [batch]
+      processors: [memory_limiter]
       exporters: [otlp_http/azuremonitor]

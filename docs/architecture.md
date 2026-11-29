@@ -14,6 +14,12 @@ The sample agents export OTLP/gRPC to the local collector on port 4317. The coll
 
 The upload scripts publish each closed file to the `replay` share under a name derived from its content hash ([ADR 0004](decisions/0004-demo-uploader-with-user-delegation-sas.md)). One collector replica in Container Apps mounts the share, reads new `traces-*.jsonl` files, records its position in a checkpoint store on the same share and exports the traces over OTLP/HTTP ([ADR 0002](decisions/0002-host-replay-collector-in-container-apps.md), [ADR 0003](decisions/0003-azure-files-share-for-trace-handover.md)). Application Insights stores the traces, and Foundry Insights analyzes the registered agents' traces on demand.
 
+The collector also persists pending exports on the share and batches from that
+queue. Read checkpoints and export state are separate: neither acknowledges
+successful backend ingestion. The [replay setup guide](user-guide.md#durable-replay-export-queue)
+describes resource limits, retry behavior, state ownership, and remaining failure
+paths. Source files are not automatically deleted.
+
 ## Components
 
 | Component | Runs at | Defined in |

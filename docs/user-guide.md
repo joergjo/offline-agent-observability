@@ -266,19 +266,21 @@ contents stable.
 
 Compose reads trace input from `./inbox`, mounted at `/inbox` read-only.
 The Azure collector retains its read-only `/file-exporter` input mount.
-The extension creates `receiver-state/` automatically; that directory does
-not match the receiver's `traces-*.jsonl` glob. The additional Azure mount
+The storage extensions create `receiver-state/` and `exporter-state/`
+automatically. Neither directory matches the receiver's `traces-*.jsonl` glob.
+The additional Azure mount
 exposes the same share read/write, so these paths are not a security boundary:
-the share-scoped uploader SAS can also access the state directory.
+the share-scoped uploader SAS can also access both state directories.
 
 Create `inbox` and `collector-state` before starting Compose. On Linux,
 ensure `collector-state` is writable by the image's UID/GID `10001:10001`
 (for example, `sudo chown 10001:10001 collector-state`). Azure's state mount
 sets that ownership and owner-only file/directory modes through SMB mount
-options. Redeploy `infra/03-development/main.bicep` to apply the Azure mount and config changes;
-no separate share or pre-created state directory is needed.
+options. The collector configuration is embedded by `infra/modules/collector.bicep`;
+redeploy the collector through your existing setup to apply configuration changes.
+No separate share or pre-created state directory is needed.
 
-Only **one Collector process** may use this checkpoint database. Do not run
+Only **one Collector process** may use these state databases. Do not run
 both Compose replay modes against the same `collector-state` concurrently.
 Azure remains configured for one replica and single-revision mode, but
 revisions can overlap during deployment: stop the old revision before
@@ -290,18 +292,61 @@ local container tests do not establish Azure SMB compatibility.
 Existing in-memory offsets cannot be migrated: the first start with empty
 state reads all retained input again. Losing or deliberately clearing state
 while the Collector is stopped likewise replays retained files. Preserve the
-state directory across container recreation. Checkpoints record reads, not
-backend ingestion: a crash can still duplicate records since the last saved
-offset or lose data already checkpointed but still in the in-memory batch or
-exporter queue. This is not an exactly-once delivery mechanism.
+entire state directory across container recreation, including the export queue
+described below. Checkpoints record reads, not backend ingestion. Receiver
+checkpoints and queued records are not one transaction, so a crash can still
+duplicate records. Clearing only the queue discards pending exports; clearing
+only checkpoints can replay records that are already queued or delivered.
+This is not an exactly-once delivery mechanism.
 
-Run the restart regression tests with Python 3 and a running Docker daemon:
+### Durable replay export queue
+
+Both replay configurations persist the Azure Monitor export queue through
+`file_storage/exporter`, with `fsync` enabled, in
+`/var/lib/otelcol/exporter-state`. This is `./collector-state/exporter-state/`
+for Compose and `exporter-state/` in the existing Azure Files share for Container
+Apps. Exporter batching happens after records enter the durable queue; there is
+no separate in-memory batch processor.
+
+The queue holds up to 64 MiB of serialized telemetry, with two export consumers.
+This logical capacity does not cap the database's allocated size or process
+memory. Batches target 64 KiB, flush after 200 ms, and have a 1 MiB splitting
+limit; a single oversized span cannot be split into smaller spans. The receiver
+reads at most four files concurrently. A memory limiter checks every second,
+refuses data above the 300 MiB soft limit, and forces garbage collection above
+the 400 MiB hard limit, leaving headroom in the 0.5 GiB Azure container. These
+settings do not change the receiver's per-record limits or uploader validation.
+
+Transient export failures are retried without a time limit. When the queue is
+full, intake blocks until capacity becomes available rather than immediately
+rejecting queued data. Persisted pending records resume export after a Collector
+restart. Permanent rejection is not retried. Inspect Collector logs and internal
+metrics, particularly `otelcol_exporter_queue_size`,
+`otelcol_exporter_queue_capacity`, `otelcol_exporter_enqueue_failed_spans`,
+`otelcol_exporter_send_failed_spans`, and `otelcol_receiver_refused_spans`.
+Prometheus counter names can include a `_total` suffix.
+
+This improves crash recovery for queued records, but does not guarantee lossless
+replay. In the pinned Collector v0.165.0, the OTLP JSON File Receiver
+[records parsing and downstream errors but returns success to the file reader](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/receiver/otlpjsonfilereceiver/file.go).
+Memory-limit refusal, malformed records, storage write failure, or permanent
+export rejection can still lose records despite saved offsets. A receiver
+accepted counter is not proof of backend acceptance. Malformed JSON can be
+skipped without an error log or a positive refused-span counter because parsing
+fails before the receiver has a span count. Keep source files available
+for deliberate recovery, and investigate failures before resetting checkpoints.
+Neither configuration deletes or age-filters source files. OTLP acceptance
+does not establish that Foundry Insights produced a finding.
+
+Run the replay regression tests with Python 3 and a running Docker daemon:
 
 ```bash
 python3 tests/test_receiver_persistence.py
 ```
 
-They run the pinned Collector with synthetic traces and local output instead
-of Azure authentication/export, exercising both receiver configs through
-container recreation and abrupt termination without replaying checkpointed
-records, as well as appended input and newly arrived files.
+They run the pinned Collector with synthetic traces and local output or a local
+HTTP endpoint instead of Azure authentication/export. Both receiver configs
+are exercised through container recreation, queued export recovery after abrupt
+termination, transient and permanent rejection, queue saturation, malformed
+input, appended input, and newly arrived files. These tests do not establish
+Azure SMB compatibility or Azure ingestion.
