@@ -57,7 +57,9 @@ exporters:
       batch:
         flush_timeout: 200ms
         min_size: 65536
-        max_size: 1048576
+        # 900 KiB: deliberately below 1 MB per request; Azure Monitor documents
+        # no OTLP request size limit. See ADR 0007.
+        max_size: 921600
 
 service:
   telemetry:

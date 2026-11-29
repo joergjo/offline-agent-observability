@@ -1,6 +1,6 @@
 # ADR 0007: Persist the replay export queue and accept at-least-once delivery
 
-- Status: Proposed
+- Status: Accepted
 - Recorded: 2026-11-29, against commit `fd7f2ed`
 
 ## Decision
@@ -25,7 +25,7 @@ The Azure collector runs as one replica with 0.5 GiB of memory ([ADR 0002](0002-
 | `sending_queue.sizer`, `queue_size` | `bytes`, 64 MiB | Bound the logical queue size |
 | `sending_queue.num_consumers` | 2 | Concurrent export requests |
 | `sending_queue.block_on_overflow` | `true` | Block intake when the queue is full instead of rejecting data |
-| `sending_queue.batch` | 64 KiB minimum, 1 MiB maximum, 200 ms flush | Batch after durable enqueue; replaces the `batch` processor |
+| `sending_queue.batch` | 64 KiB minimum, 900 KiB maximum, 200 ms flush | Batch after durable enqueue; replaces the `batch` processor |
 | `retry_on_failure.max_elapsed_time` | `0s` | Retry transient failures without a time limit |
 | `memory_limiter` | 400 MiB limit, 100 MiB spike, 1 s check | Refuse data above the 300 MiB soft limit, within the 0.5 GiB container |
 | `otlp_json_file.max_concurrent_files` | 4 | Bound concurrent input reads |
@@ -50,7 +50,7 @@ The live-forwarding configuration, `otel-collector-config/collector.azure.yaml`,
 - Only one collector process may own the state. The Azure app runs one replica in single-revision mode, but revisions can overlap during a deployment, so the old revision must stop before a replacement uses the same state. bbolt needs working SMB byte-range locks, so the mount must not use `nobrl`.
 - The queue shares the `replay` share with uploaded traces, so the share-scoped upload SAS (ADR 0003, [ADR 0004](0004-demo-uploader-with-user-delegation-sas.md)) can read, change or delete pending exports and checkpoints. The state directories are not a security boundary. This decision accepts that risk instead of moving the state to a separate share.
 - Loss and backlog are visible only in the collector's logs and internal metrics (`otelcol_exporter_queue_size`, `otelcol_exporter_enqueue_failed_spans`, `otelcol_exporter_send_failed_spans`, `otelcol_receiver_refused_spans`). The liveness probe does not detect them, and the Azure collector does not export its internal metrics anywhere.
-- Whether a 1 MiB batch fits the Azure Monitor OTLP endpoint's request size limit has not been checked.
+- Microsoft Learn documents no request size limit for the Azure Monitor OTLP endpoint, as checked on 2026-11-29. This decision deliberately assumes that requests should stay below 1 MB, and sets the batch maximum to 900 KiB to leave headroom. A single span larger than that cannot be split and still produces a larger request.
 - Local Docker tests cover restart and crash recovery, full-queue blocking, transient and permanent rejection, and malformed input for both configurations. They do not establish behavior on an Azure Files SMB mount or ingestion into Azure Monitor.
 
 ## Alternatives considered
@@ -67,11 +67,12 @@ Keeping the collector state on a separate share, mounted only by the collector, 
 
 ## Evidence
 
-- `otel-collector-config/collector.aca.yaml:9, 12-16, 23-26, 44-56, 67`: concurrent file limit, memory limiter, exporter storage, retry and queue settings, and the pipeline's processors.
-- `otel-collector-config/collector.intake.yaml:12-16, 23, 48-60, 71`: the same policy for local replay.
+- `otel-collector-config/collector.aca.yaml:9, 12-16, 23-26, 44-58, 69`: concurrent file limit, memory limiter, exporter storage, retry and queue settings, and the pipeline's processors.
+- `otel-collector-config/collector.intake.yaml:12-16, 23, 48-62, 73`: the same policy for local replay.
 - `otel-collector-config/collector.azure.yaml:7-8, 36-44`: the live-forwarding configuration still uses the `batch` processor.
 - `git show 394c366^:config/collector.aca.yaml`: the replay configuration before this decision, with the `batch` processor and default queue.
 - `infra/modules/collector.bicep:71-82, 132-160`: the writable state mount, its permissions, and the single-replica scale settings.
 - `tests/test_receiver_persistence.py:181-185, 297-374`: restart resume, crash recovery with transient failure, full-queue blocking, malformed input and permanent rejection, for both configurations.
 - [Setup guide, "Persistent replay checkpoints" and "Durable replay export queue"](../user-guide.md#durable-replay-export-queue): operating constraints, loss paths and the metrics to watch.
+- [Azure Monitor service limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits), checked 2026-11-29: no request size limit listed for OTLP ingestion.
 - [OTLP JSON File Receiver `file.go` at v0.165.0](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/receiver/otlpjsonfilereceiver/file.go): the receiver returns success to the file reader despite parsing and downstream errors.

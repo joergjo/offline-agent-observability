@@ -10,6 +10,6 @@ Each record states one design decision, its context, its consequences and the al
 | [0004](0004-demo-uploader-with-user-delegation-sas.md) | Ship demo upload scripts that use a user delegation SAS | Accepted |
 | [0005](0005-compact-the-persistent-replay-export-queue.md) | Compact the persistent replay export queue after a backlog drains | Accepted |
 | [0006](0006-retain-storage-keys-for-container-apps-mounts.md) | Retain storage keys for Container Apps file-share mounts | Accepted |
-| [0007](0007-persist-the-replay-export-queue.md) | Persist the replay export queue and accept at-least-once delivery | Proposed |
+| [0007](0007-persist-the-replay-export-queue.md) | Persist the replay export queue and accept at-least-once delivery | Accepted |
 
 To add a record, copy [`adr-template.md`](adr-template.md) to the next free number and add a row to the table above.

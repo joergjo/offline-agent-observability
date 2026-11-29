@@ -334,14 +334,16 @@ for Compose and `exporter-state/` in the existing Azure Files share for Containe
 Apps. Exporter batching happens after records enter the durable queue; there is
 no separate in-memory batch processor.
 
-The queue holds up to 64 MiB of serialized telemetry, with two export consumers.
-This logical capacity does not cap the database's allocated size or process
-memory. Batches target 64 KiB, flush after 200 ms, and have a 1 MiB splitting
-limit; a single oversized span cannot be split into smaller spans. The receiver
-reads at most four files concurrently. A memory limiter checks every second,
-refuses data above the 300 MiB soft limit, and forces garbage collection above
-the 400 MiB hard limit, leaving headroom in the 0.5 GiB Azure container. These
-settings do not change the receiver's per-record limits or uploader validation.
+The queue holds up to 64 MiB of serialized telemetry, with two export
+consumers. This logical capacity does not cap the database's allocated size or
+process memory. Batches target 64 KiB, flush after 200 ms, and have a 900 KiB
+splitting limit, which deliberately keeps requests below 1 MB because Azure
+Monitor documents no OTLP request size limit; a single oversized span cannot be
+split into smaller spans. The receiver reads at most four files concurrently. A
+memory limiter checks every second, refuses data above the 300 MiB soft limit,
+and forces garbage collection above the 400 MiB hard limit, leaving headroom in
+the 0.5 GiB Azure container. These settings do not change the receiver's
+per-record limits or uploader validation.
 
 Transient export failures are retried without a time limit. When the queue is
 full, intake blocks until capacity becomes available rather than immediately
