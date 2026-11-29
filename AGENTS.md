@@ -1,12 +1,12 @@
 # Repository guide
 
-This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Several docs are still stubs (`infra/README.md`, `tools/README.md`, `docs/running.md`), so check code and configuration before treating a documented capability as implemented. Deployment and upload guidance is in [`docs/user-guide.md`](docs/user-guide.md).
+This solution accelerator shows how agents in disconnected environments record OpenTelemetry traces locally and replay them to Azure Monitor and Microsoft Foundry when connectivity is available. The [README](README.md) describes the intended architecture. Some docs are still stubs (`docs/running.md`), so check code and configuration before treating a documented capability as implemented. Deployment and upload guidance is in [`docs/user-guide.md`](docs/user-guide.md).
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `sample-agents/` | Four sample agents of the same scenario: C# Agent Framework (`demo-agent-cs-maf`), Go Genkit (`demo-agent-go-genkit`), Go ADK (`demo-agent-go-adk`), Python LangChain (`demo-agent-py-langchain`). Overview in [`sample-agents/README.md`](sample-agents/README.md); each sample except C# has its own README. |
+| `sample-agents/` | Four sample agents of the same scenario: C# Agent Framework (`demo-agent-cs-maf`), Go Genkit (`demo-agent-go-genkit`), Go ADK (`demo-agent-go-adk`), Python LangChain (`demo-agent-py-langchain`). Index in [`sample-agents/README.md`](sample-agents/README.md), scenario overview in [`docs/sample-agents.md`](docs/sample-agents.md); each sample has its own README. |
 | `compose*.yaml`, `config/` | Local and replay OpenTelemetry Collector setups (see below). |
 | `infra/` | Bicep: `01-foundry`, `02-collector`, `03-development`, shared `modules/`. |
 | `deploy.sh` / `deploy.ps1` | Deploy a scenario selected by its `.bicepparam` file. |
@@ -21,9 +21,9 @@ This solution accelerator shows how agents in disconnected environments record O
 
 All samples run the same synthetic, read-only maintenance-triage task against Ollama on loopback (`http://127.0.0.1:11434`) with a hardcoded `gemma4:26b`. They export traces only, over OTLP/gRPC to `localhost:4317` by default, and honor the standard `OTEL_EXPORTER_OTLP_*` variables.
 
-- **Runtime boundaries:** The app owns the model client and OTLP export, not the Ollama server or model lifecycle. Models are pulled with `ollama pull` before disconnecting; the app never downloads or repairs a model. Keep inference on loopback and app telemetry pointed at a local or site collector. In C#, provider options live in `OllamaModel.cs` and the scenario depends only on `IChatClient`, so Foundry Local can be added back independently.
+- **Runtime boundaries:** The app owns the model client and OTLP export, not the Ollama server or model lifecycle. Models are pulled with `ollama pull` during setup; the app never downloads or repairs a model. Keep inference on loopback and app telemetry pointed at a local or site collector. In C#, provider options live in `OllamaModel.cs` and the scenario depends only on `IChatClient`, so Foundry Local can be added back independently.
 - **Paired comparison:** The default run deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep these flaws in code and identical across all samples (C#: `DemoScenario.cs`, `DemoTools.cs`). Preserve bounded execution (round and tool-call limits) and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, never operating or repair advice.
-- **Trace evidence:** Payload capture stays enabled, and all data stays synthetic. An expired snapshot is a business outcome, not a span error. Keep agent identities distinct per sample and variant, and distinguish provider-reported token counts from character counts.
+- **Trace evidence:** Payload capture stays enabled, and all data stays synthetic. An expired snapshot is a business outcome, not a span error. Keep agent identifiers distinct per sample and variant, and distinguish provider-reported token counts from character counts.
 - **Cross-sample changes:** A change to the scenario, tools or flaws usually has to be made in all four samples. Check each one rather than assuming parity.
 
 ## Collector pipelines

@@ -51,7 +51,7 @@ With the root deployment outputs captured, use `foundryProjectEndpoint.value`
 and `foundryModelDeploymentName.value` instead of hardcoded values. These reflect
 your configured project and model, including overrides.
 
-Register external sample identities with the
+Register the sample agents' identifiers with the
 [registration tools](../register-agents/README.md) and send traces using the
 existing collector/replay route first. Emitted `gen_ai.agent.id` must match the
 registration's `otel_agent_id`.

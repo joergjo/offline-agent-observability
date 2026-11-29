@@ -87,9 +87,9 @@ Each agent runs the same maintenance-triage task 10 times by default. The defaul
 | Go / ADK | `cd sample-agents/demo-agent-go-adk && go run .` |
 | Python / LangChain | `cd sample-agents/demo-agent-py-langchain && uv sync && uv run demo-agent-py-langchain` |
 
-Return to the repository root afterwards. On Windows, the Go binaries are named `demo-agent-go-genkit.exe` and `demo-agent-go-adk.exe`.
+Return to the repository root afterwards.
 
-The [sample agents README](../sample-agents/README.md) explains the scenario, the deliberate flaws and what to look for in the traces.
+[Sample agents](sample-agents.md) explains the scenario, the deliberate flaws and what to look for in the traces.
 
 Before you continue, check that the collector has closed at least one file:
 
