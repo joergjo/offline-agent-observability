@@ -4,26 +4,27 @@ This Go 1.27 console agent runs the C# sample's fictional mining-maintenance
 task using Genkit and `gemma4:26b` on the local Ollama server
 (`127.0.0.1:11434`). It uses only synthetic, read-only tools. Its evidence
 brief is not a diagnosis, prediction, or recommendation for operating equipment.
+The sample calls `genkit.Generate` with returned tool requests and runs the
+agent loop itself, instead of using Genkit's agent feature, which is in beta.
+Each model round therefore allows exactly one tool call, and a run needs no
+separate tool-call cap.
 
 From the repository root, start the local OTLP/gRPC collector with
-`docker compose up -d collector`. Before disconnecting, install Go 1.27 and a
-version of Ollama that supports Gemma 4, then prepare the model and build:
+`docker compose up -d collector`. Install Go 1.27 and a version of Ollama
+that supports Gemma 4, then pull the model:
 
 ```sh
 ollama pull gemma4:26b
-cd sample-agents/demo-agent-go-genkit
-go build -o demo-agent-go-genkit .
 ```
 
-Allow enough RAM and disk for the 26B model. On the disconnected machine, keep
-Ollama running (start it with `ollama serve` if needed). The Go agent never
-pulls models. For offline-only Ollama operation, set `OLLAMA_NO_CLOUD=1` when
-starting the server.
+Allow enough RAM and disk for the 26B model. Keep Ollama running (start it
+with `ollama serve` if needed). The Go agent never pulls models. Then, from
+`sample-agents/demo-agent-go-genkit`:
 
 ```sh
-./demo-agent-go-genkit                  # intentionally flawed
-./demo-agent-go-genkit --healthy        # healthy control
-./demo-agent-go-genkit --runs 3         # override the default of 10 runs
+go run .                   # intentionally flawed
+go run . --healthy         # healthy control
+go run . --runs 3          # override the default of 10 runs
 ```
 
 Both variants default to 10 sequential runs. `--runs <count>` accepts a positive
@@ -46,13 +47,13 @@ a failed run stops the batch, and Ctrl+C cancels the entire batch.
 
 The agent prints the trace ID and exports one manually instrumented `INTERNAL`
 root span per run named `invoke_agent <agent-name>`, with
-`gen_ai.operation.name=invoke_agent`, variant-specific agent identity and the
+`gen_ai.operation.name=invoke_agent`, variant-specific agent identifiers and the
 scenario counters. It encloses the existing Genkit model rounds and tool spans
 under `example.demoagent.go`; the policy-constrained execution is unchanged.
 Compare the `demo.*` counts
 and `gen_ai.usage.*` token counts reported by Ollama. The default target is
 `http://localhost:4317` (OTLP/gRPC); the base Compose collector writes traces
-to `file-exporter/out.log`. For an HTTP/protobuf receiver, set
+to `file-exporter/traces-demo-agent.jsonl`. For an HTTP/protobuf receiver, set
 `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` and
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Trace-specific OTLP
 settings take precedence; an HTTP `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` must

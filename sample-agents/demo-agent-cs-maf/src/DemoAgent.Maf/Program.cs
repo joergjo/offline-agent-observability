@@ -15,9 +15,8 @@ if (args is ["--help"] or ["-h"])
           --runs <count>                Number of sequential runs (positive integer; default: 10)
           --help                        Show usage
 
-        Before disconnecting: ollama pull gemma4:26b
+        Setup: ollama pull gemma4:26b
         Keep Ollama running at http://127.0.0.1:11434.
-        Set OLLAMA_NO_CLOUD=1 when starting Ollama for offline-only operation.
         The demo never downloads models or starts/stops the Ollama server.
 
         Optional OTLP environment (standard exporter settings):
@@ -85,7 +84,7 @@ catch (Exception exception) when (exception is not OutOfMemoryException)
 {
     Console.Error.WriteLine(
         $"Demo failed ({exception.GetType().Name}): {exception.Message}. " +
-        "Ensure Ollama is running locally and run 'ollama pull gemma4:26b' before disconnecting.");
+        "Ensure Ollama is running locally and run 'ollama pull gemma4:26b' first.");
     return 1;
 }
 finally

@@ -76,7 +76,7 @@ func runBatch(ctx context.Context, healthy bool, runs int, llm model.LLM, tracer
 		brief, err := s.run(runCtx, llm)
 		cancel()
 		if err != nil {
-			return fmt.Errorf("run %d/%d: maintenance brief using local Ollama %s (pull it before disconnecting): %w",
+			return fmt.Errorf("run %d/%d: maintenance brief using local Ollama %s (pull it with 'ollama pull' first): %w",
 				index+1, runs, modelName, err)
 		}
 		fmt.Println(brief)

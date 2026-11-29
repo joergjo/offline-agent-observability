@@ -40,7 +40,7 @@ def main() -> None:
     except Exception as exc:
         print(
             f"Demo failed ({type(exc).__name__}): {exc}. "
-            f"Ensure Ollama is running locally and run 'ollama pull {MODEL_NAME}' before disconnecting.",
+            f"Ensure Ollama is running locally and run 'ollama pull {MODEL_NAME}' first.",
             file=sys.stderr,
         )
         exit_code = 1

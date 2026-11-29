@@ -12,33 +12,27 @@ observations and tools are synthetic. The evidence brief is not a diagnosis,
 failure prediction, operating recommendation, or repair procedure. There are
 no equipment-control tools, writes, or real archive/sensor connections.
 
-## Prepare before disconnecting
+## Prepare
 
 Install Go 1.27 and an Ollama version supporting Gemma 4, review the model
-license, and allow enough RAM and disk for the 26B model. While online:
+license, and allow enough RAM and disk for the 26B model. Then pull the model:
 
 ```sh
 ollama pull gemma4:26b
-cd sample-agents/demo-agent-go-adk
-go mod download
-go build -o demo-agent-go-adk .
 ```
 
-Cache collector images before disconnecting too. On site, keep Ollama running
-(`ollama serve` if needed). Set `OLLAMA_NO_CLOUD=1` when starting Ollama for
-offline-only operation. The application never starts the server, downloads
-models, repairs the model cache, or falls back to cloud inference. Missing
-models and unreachable servers are visible errors. The inference client
-disables proxy routing and redirects; site egress policy is still needed for
-network isolation.
+Keep Ollama running (`ollama serve` if needed). The application never starts
+the server, downloads models, repairs the model cache, or falls back to cloud
+inference. Missing models and unreachable servers are visible errors. The
+inference client disables proxy routing and redirects.
 
 From the repository root, start the local collector with
-`docker compose up -d collector`. Then, from this sample directory:
+`docker compose up -d collector`. Then, from `sample-agents/demo-agent-go-adk`:
 
 ```sh
-./demo-agent-go-adk                     # intentionally flawed
-./demo-agent-go-adk --healthy           # healthy control
-./demo-agent-go-adk --runs 3            # default: 10 sequential runs
+go run .                   # intentionally flawed
+go run . --healthy         # healthy control
+go run . --runs 3          # default: 10 sequential runs
 ```
 
 `--runs` accepts a positive integer. Each run starts a fresh ADK session,
@@ -97,12 +91,12 @@ data and appropriately controlled telemetry storage. ADK's default experimental
 OpenTelemetry format can encode message attributes as structured values.
 
 OTLP/gRPC defaults to `http://localhost:4317`; the base collector writes traces
-to `file-exporter/out.log`. For HTTP/protobuf:
+to `file-exporter/traces-demo-agent.jsonl`. For HTTP/protobuf:
 
 ```sh
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-./demo-agent-go-adk --runs 1
+go run . --runs 1
 ```
 
 Trace-specific protocol, endpoint, and header settings take precedence over

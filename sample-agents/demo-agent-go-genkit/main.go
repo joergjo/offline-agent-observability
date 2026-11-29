@@ -77,7 +77,7 @@ func run(healthy bool, runs int) (err error) {
 		brief, err := s.runWithTools(runCtx, g, model, tools)
 		cancel()
 		if err != nil {
-			return fmt.Errorf("run %d/%d: maintenance brief using local Ollama %s (pull it before disconnecting): %w",
+			return fmt.Errorf("run %d/%d: maintenance brief using local Ollama %s (pull it with 'ollama pull' first): %w",
 				index+1, runs, modelName, err)
 		}
 		fmt.Println(brief)

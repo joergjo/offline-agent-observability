@@ -3,3 +3,4 @@
 /create-upload-sas.sh text eol=lf
 /tools/enable-otlp/enable-otlp.sh text eol=lf
 /infra/01-foundry/vendor/standard-agent-setup/** text eol=lf
+*.go text eol=lf

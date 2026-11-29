@@ -6,7 +6,7 @@ Ollama server. It uses only synthetic, read-only tools. Its evidence brief is
 not a diagnosis, prediction, or recommendation for operating equipment.
 
 From the repository root, start the local OTLP/gRPC collector with
-`docker compose up -d collector`. Before disconnecting, install
+`docker compose up -d collector`. Install
 [uv](https://docs.astral.sh/uv/) and an Ollama version that supports Gemma 4,
 then prepare the model and environment:
 
@@ -16,10 +16,8 @@ cd sample-agents/demo-agent-py-langchain
 uv sync
 ```
 
-Allow enough RAM and disk for the 26B model. On the disconnected machine, keep
-Ollama running (`ollama serve` if needed). The agent never starts Ollama or
-downloads a model. Set `OLLAMA_NO_CLOUD=1` when starting Ollama for offline-only
-operation.
+Allow enough RAM and disk for the 26B model. Keep Ollama running
+(`ollama serve` if needed). The agent never starts Ollama or downloads a model.
 
 ```sh
 uv run demo-agent-py-langchain                 # intentionally flawed
