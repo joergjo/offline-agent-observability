@@ -36,10 +36,10 @@ The repository contains all required building blocks to implement observability 
 
 To demonstrate the end-to-end flow, the solution accelerator provides a reference implementation that uses your local development machine as disconnected environment running one or more agents with a locally installed LLM. The sample agents are configured to export traces to a locally running OpenTelemetry collector. Hence, there is no need to actually take your machine offline. All sample agents use Ollama as the LLM provider and Google's `gemma4:26b` model. 
 
-For the cloud leg, the end-to-end demo uses an OpenTelemetry Collector hosted in Azure Container Apps and Azure Monitor as the observability backend. We also integrate Microsoft Foundry to continuously evaluate agent performance and proactively identify issues like excessive or failed tool calls. The agents are deliberately flawed to demonstrate how Microsoft Foundry can use the traces to find issues.
+For the cloud leg, the reference implementation uses an OpenTelemetry Collector hosted in Azure Container Apps and Azure Monitor as the observability backend. We also integrate Microsoft Foundry to continuously evaluate agent performance and proactively identify issues like excessive or failed tool calls. The agents are deliberately flawed to demonstrate how Microsoft Foundry can use the traces to find issues.
 
 
-➡️&nbsp;Jump to the [quick start guide](docs/quickstart.md) to get the demo environment up and running in a few minutes.
+➡️&nbsp;Jump to the [quick start guide](docs/quickstart.md) to get the reference implementation up and running in a few minutes.
 
 ➡️&nbsp;Check the [user guide](./docs/user-guide.md) to learn about all capabilities provided by the solution accelerator.
 

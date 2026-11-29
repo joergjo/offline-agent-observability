@@ -1,6 +1,6 @@
 # Quickstart
 
-This guide runs the whole demo on one machine. You deploy Foundry and the cloud collector, record traces from the sample agents with a local collector, upload them to Azure, and ask Foundry to generate Insights from them. Most of the time goes into waiting for the deployment and for ingestion.
+This guide runs the whole reference implementation on one machine. You deploy Foundry and the cloud collector, record traces from the sample agents with a local collector, upload them to Azure, and ask Foundry to generate Insights from them. Most of the time goes into waiting for the deployment and for ingestion.
 
 It assumes your machine meets the [hardware and software requirements](prerequisites.md), and that you also have:
 

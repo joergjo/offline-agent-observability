@@ -4,7 +4,7 @@ The accelerator has three deployment options. Each is a Bicep scenario in [`infr
 
 | Option | Scenario | Deploys | Use it to |
 | --- | --- | --- | --- |
-| [Full deployment](#full-deployment) | `01-foundry` | Foundry, Application Insights with OTLP, and the replay collector | Run the end-to-end demo, including Foundry Insights |
+| [Full deployment](#full-deployment) | `01-foundry` | Foundry, Application Insights with OTLP, and the replay collector | Run the reference implementation end to end, including Foundry Insights |
 | [Collector for an existing Foundry](#collector-for-an-existing-foundry-deployment) | `02-collector` | The replay collector only | Replay traces into the Application Insights resource that an existing Foundry project already uses |
 | [Development](#development-deployment) | `03-development` | Application Insights with OTLP, and the replay collector, without Foundry | Test the store-and-forward flow on one machine, with local storage instead of an upload |
 
@@ -33,7 +33,7 @@ Every scenario deploys the same replay collector: one replica in Azure Container
 
 ## Full deployment
 
-The full deployment creates everything the demo needs: a Foundry project with a judge model, Application Insights with OTLP ingestion enabled and connected to the project, and the replay collector. Follow the [quickstart](quickstart.md), which deploys it and then takes you through registering the agents, recording and uploading traces, and generating Insights.
+The full deployment creates everything the reference implementation needs: a Foundry project with a judge model, Application Insights with OTLP ingestion enabled and connected to the project, and the replay collector. Follow the [quickstart](quickstart.md), which deploys it and then takes you through registering the agents, recording and uploading traces, and generating Insights.
 
 Read the [Foundry deployment guide](../infra/01-foundry/README.md) before you deploy. It owns the parameters (region, model and quota, the naming seed), the resource names, the permissions the deployer needs, and the outputs. The scenario also creates Cosmos DB, AI Search, agent storage and a model deployment, with the corresponding costs.
 

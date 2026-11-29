@@ -3,7 +3,7 @@
 This standalone Python 3.15 uv tool analyzes already-ingested traces for one
 registered agent in Microsoft Foundry. It uses the
 [Azure SDK on-demand sample](https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/ai/azure-ai-projects/samples/agent_insights/sample_agent_insights_on_demand.py)
-as its API template, without creating demo agents, emitting traces, resolving
+as its API template, without creating sample agents, emitting traces, resolving
 findings, or deleting monitors.
 
 ## Prerequisites
