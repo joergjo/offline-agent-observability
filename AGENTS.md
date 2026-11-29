@@ -28,7 +28,7 @@ All samples run the same synthetic, read-only maintenance-triage task against Ol
 
 ## Collector pipelines
 
-All collectors use `otel/opentelemetry-collector-contrib:0.165.0`. Read each compose file together with its config.
+All collectors use `otel/opentelemetry-collector-contrib:0.165.0`. Read each compose file together with its config. Every config deliberately sets the collector's own log level to `debug` for troubleshooting; keep it that way.
 
 | Compose | Config | Behavior |
 | --- | --- | --- |

@@ -47,6 +47,12 @@ group blocks nested ARM deployments. The deployer needs permission to assign
 the role at the rule's scope. The collector uses the OTLP traces endpoint
 returned by Application Insights.
 
+Every collector configuration in `otel-collector-config/` deliberately sets the
+collector's own log level to `debug`, including the Azure Container Apps
+collector, to simplify troubleshooting. In Azure, these logs go to the
+Container Apps environment's Log Analytics workspace, so expect a higher log
+volume and ingestion cost than at `info` level.
+
 The deployment scripts require Azure CLI; Bash also requires `jq`, and
 PowerShell requires version 7.0 or later. Deploy as a user: the shared Storage
 module assigns file-data permissions to the deployer's user principal.

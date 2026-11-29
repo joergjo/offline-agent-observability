@@ -60,6 +60,7 @@ exporters:
 service:
   telemetry:
     logs:
+      # Deliberately debug for troubleshooting; see docs/user-guide.md.
       level: debug
   extensions: [health_check, azure_auth, file_storage/receiver, file_storage/exporter]
   pipelines:
