@@ -14,7 +14,7 @@ To try out the solution accelerator end-to-end, you need either a Windows PC or 
 
 - [Git](https://git-scm.com/downloads) to clone the repository.
 - The [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest) installed and logged in to your Azure subscription. The deployment scripts compile the Bicep templates with the Azure CLI's built-in [Bicep](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install#azure-cli) support, which the CLI installs on first use.
-- [jq](https://jqlang.org/download/), which the Bash deployment/SAS scripts and both upload scripts use to process JSON.
+- [jq](https://jqlang.org/download/) 1.8.2 or later, which the Bash deployment/SAS scripts and both upload scripts use to process JSON.
 - [Ollama](https://ollama.com/download) to run the `gemma4:26b` model locally for the sample agents.
 - The [uv](https://docs.astral.sh/uv/getting-started/installation/) Python package and project manager to run Python-based tools and sample agents.
 - [Docker Desktop](https://docs.docker.com/desktop/) to run the local OpenTelemetry collector.
