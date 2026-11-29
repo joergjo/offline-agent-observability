@@ -1,6 +1,6 @@
 # ADR 0009: Keep the live-forwarding collector without durable buffering
 
-- Status: Accepted
+- Status: Superseded by ADR 0011
 - Recorded: 2026-11-29, against commit `6aa81f1`
 
 ## Decision

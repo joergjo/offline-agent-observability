@@ -33,12 +33,11 @@ All collectors use `otel/opentelemetry-collector-contrib:0.165.0`. Read each com
 | Compose | Config | Behavior |
 | --- | --- | --- |
 | `compose.yaml` | `collector.yaml` | Receives OTLP/gRPC on 4317 and writes rotated JSON Lines to `file-exporter/traces-demo-agent.jsonl`. The metrics and logs pipelines are commented out. |
-| `+ compose.azure.yaml` | `collector.azure.yaml` | Forwards live OTLP to Azure Monitor. |
 | `+ compose.intake.yaml` | `collector.intake.yaml` | Replays `inbox/traces-*.jsonl` with `otlp_json_file`, checkpointing to `collector-state/`. |
-| `compose.full.yaml` | `collector.yaml` + `collector.intake.yaml` | Runs the local and replay collectors side by side. |
+| `compose.full.yaml` | `collector.yaml` + `collector.intake.yaml` | Runs the local and replay collectors side by side; the development path, exporting to the Application Insights resource from `03-development`. |
 | (Azure Container Apps) | `collector.aca.yaml` | Replays `traces-*.jsonl` from a read-only Azure Files SMB mount, keeping receiver checkpoints and the persistent export queue on a read-write mount of the same share. A liveness probe checks the `health_check` extension on port 13133. Both mounts use the storage account key; the managed identity only authenticates export to Azure Monitor. See [ADR 0003](docs/decisions/0003-azure-files-share-for-trace-handover.md). |
 
-The Azure-forwarding routes authenticate with the service principal (`CLIENT_ID`, `CLIENT_SECRET`, `TENANT_ID`) through `azure_auth`. That is separate from the sample apps, which never authenticate to Azure. Load the OpenTelemetry Collector skill before changing a pipeline.
+The local replay routes authenticate with the service principal (`CLIENT_ID`, `CLIENT_SECRET`, `TENANT_ID`) through `azure_auth`. That is separate from the sample apps, which never authenticate to Azure. Load the OpenTelemetry Collector skill before changing a pipeline.
 
 ## Azure infrastructure
 

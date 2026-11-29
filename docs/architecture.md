@@ -34,7 +34,7 @@ paths. Source files are not automatically deleted.
 | Foundry project and judge model | Azure | `infra/01-foundry/` |
 | Agent registration and Insights tools | Any connected machine | `tools/register-agents/`, `tools/generate-insights/` |
 
-For local testing without Azure Container Apps, `compose.intake.yaml` runs the same replay pattern on the developer machine, and `compose.azure.yaml` forwards live OTLP instead of writing files. The [setup guide](user-guide.md) describes these variants, the deployment options and the network layout.
+For local testing without Azure Container Apps, `compose.full.yaml` runs the local collector and the replay pattern side by side on the developer machine, replaying from a local folder instead of the share. The [setup guide](user-guide.md) describes the deployment options, this development path and the network layout.
 
 ## Identities
 
@@ -44,7 +44,7 @@ For local testing without Azure Container Apps, `compose.intake.yaml` runs the s
 | SAS token | `upload-traces.*` | Read and write on the `replay` share until it expires |
 | Storage account key | Container Apps share mounts | SMB access to the `replay` share |
 | Replay collector's managed identity | `azure_auth` in the replay collector | Monitoring Metrics Publisher on the data collection rule |
-| Service principal | `compose.azure.yaml`, `compose.intake.yaml` | Publishing from a local collector to Azure Monitor |
+| Service principal | `compose.full.yaml`, `compose.intake.yaml` | Publishing from a local collector to Azure Monitor |
 | The developer's Entra user | `tools/register-agents`, `tools/generate-insights` | Foundry User on the project |
 
 The sample agents hold no Azure credentials.
