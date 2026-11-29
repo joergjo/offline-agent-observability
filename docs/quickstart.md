@@ -51,7 +51,6 @@ $env:FOUNDRY_PROJECT_ENDPOINT = $outputs.foundryProjectEndpoint.value
 Register the flawed variant of all four sample agents as external agents:
 
 ```bash
-uv sync --project tools/register-agents
 uv run --project tools/register-agents tools/register-agents/register_sample_agents.py
 ```
 
@@ -85,7 +84,7 @@ Each agent runs the same maintenance-triage task 10 times by default. The defaul
 | C# / Agent Framework | `cd sample-agents/demo-agent-cs-maf && dotnet run --project src/DemoAgent.Maf -c Release` |
 | Go / Genkit | `cd sample-agents/demo-agent-go-genkit && go run .` |
 | Go / ADK | `cd sample-agents/demo-agent-go-adk && go run .` |
-| Python / LangChain | `cd sample-agents/demo-agent-py-langchain && uv sync && uv run demo-agent-py-langchain` |
+| Python / LangChain | `cd sample-agents/demo-agent-py-langchain && uv run demo-agent-py-langchain` |
 
 Return to the repository root afterwards.
 
@@ -145,14 +144,12 @@ Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME
 
 ```bash
 export FOUNDRY_MODEL_NAME=$(jq -r .foundryModelDeploymentName.value <<< "$outputs")
-uv sync --project tools/generate-insights
 uv run --project tools/generate-insights tools/generate-insights/generate_insights.py \
   MiningMaintenanceAgent-cs-maf-flawed
 ```
 
 ```powershell
 $env:FOUNDRY_MODEL_NAME = $outputs.foundryModelDeploymentName.value
-uv sync --project tools/generate-insights
 uv run --project tools/generate-insights tools/generate-insights/generate_insights.py `
   MiningMaintenanceAgent-cs-maf-flawed
 ```

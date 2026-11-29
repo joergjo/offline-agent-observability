@@ -17,7 +17,6 @@ From the repository root:
 
 ```sh
 export FOUNDRY_PROJECT_ENDPOINT="https://<resource>.services.ai.azure.com/api/projects/<project>"
-uv sync --project tools/register-agents
 
 # Register the flawed variant of every sample.
 uv run --project tools/register-agents tools/register-agents/register_sample_agents.py

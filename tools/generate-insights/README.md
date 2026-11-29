@@ -38,7 +38,6 @@ From the repository root:
 ```sh
 export FOUNDRY_PROJECT_ENDPOINT="https://<resource>.services.ai.azure.com/api/projects/<project>"
 export FOUNDRY_MODEL_NAME="gpt-5.4"
-uv sync --project tools/generate-insights
 uv run --project tools/generate-insights tools/generate-insights/generate_insights.py \
   MiningMaintenanceAgent-cs-maf-flawed
 

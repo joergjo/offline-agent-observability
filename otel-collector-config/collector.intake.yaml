@@ -4,6 +4,8 @@ receivers:
       - /inbox/traces-*.jsonl
     start_at: beginning
     poll_interval: 10s
+    force_flush_period: 0s
+    max_log_size: 16MiB
     max_concurrent_files: 4
     storage: file_storage/receiver
 

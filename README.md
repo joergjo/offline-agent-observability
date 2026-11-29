@@ -28,7 +28,8 @@ How we do ship agent telemetry from a disconnected environment? We break up the 
 The repository contains all required building blocks to implement observability for agents running in disconnected environments, including:
 
 - [Infrastructure as code](./infra/README.md) to deploy the required cloud resources in Azure. We offer both a complete deployment of Foundry with an OpenTelemetry Collector and a collector-only deployment that can be used with an existing Foundry deployment.
-- [Tools](./tools/README.md) to upload traces from the disconnected environment to the cloud-based OpenTelemetry collector, and to generate insights from the uploaded traces in Foundry.
+- Scripts in the repository root to upload traces from the disconnected environment to the cloud-based OpenTelemetry collector.
+- [Tools](./tools/README.md) to register the sample agents in Foundry and to generate insights from the uploaded traces.
 - [Sample agents](./sample-agents/README.md) that send their traces to a local OpenTelemetry collector. The included sample agents implement the same agentic capabilities, but are built using different agent frameworks and programming languages.
 
 ## Getting Started

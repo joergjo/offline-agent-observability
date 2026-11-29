@@ -8,16 +8,16 @@ not a diagnosis, prediction, or recommendation for operating equipment.
 From the repository root, start the local OTLP/gRPC collector with
 `docker compose up -d collector`. Install
 [uv](https://docs.astral.sh/uv/) and an Ollama version that supports Gemma 4,
-then prepare the model and environment:
+then pull the model:
 
 ```sh
 ollama pull gemma4:26b
-cd sample-agents/demo-agent-py-langchain
-uv sync
 ```
 
 Allow enough RAM and disk for the 26B model. Keep Ollama running
 (`ollama serve` if needed). The agent never starts Ollama or downloads a model.
+`uv run` creates the project environment on first use. From
+`sample-agents/demo-agent-py-langchain`:
 
 ```sh
 uv run demo-agent-py-langchain                 # intentionally flawed

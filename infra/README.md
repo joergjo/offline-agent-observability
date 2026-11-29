@@ -9,4 +9,4 @@ Bicep templates for the Azure resources that receive replayed traces. Each numbe
 | [`03-development`](03-development/) | Replay collector with its own Application Insights, without Foundry |
 | [`modules`](modules/) | Modules the scenarios share: storage and file share, replay collector, network, and monitoring |
 
-Each scenario directory holds a `main.bicep`, a `template.bicepparam` to create your own parameter file for deployment.
+Each scenario directory holds a `main.bicep` and a `template.bicepparam`, which you copy to create your own parameter file for deployment.
