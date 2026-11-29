@@ -66,7 +66,12 @@ metrics listed under
 [Durable replay export queue](#durable-replay-export-queue). Enabling the
 `extension.healthcheck.useComponentStatus` feature gate does not change this:
 in a local test with v0.165.0, the exporter and receiver reported OK during
-backend outages, permanent rejections and a full state volume.
+backend outages, permanent rejections and a full state volume. When you
+upgrade the Collector, check whether components report recoverable errors to
+the health check. If they do, keep recoverable errors out of the liveness
+signal, or set the recovery duration well above expected backend outages:
+otherwise every long outage restarts a collector that is correctly retrying
+from its durable queue.
 
 The deployment scripts require Azure CLI; Bash also requires `jq`, and
 PowerShell requires version 7.0 or later. Deploy as a user: the shared Storage
