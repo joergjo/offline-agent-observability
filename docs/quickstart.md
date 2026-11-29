@@ -8,50 +8,80 @@ It assumes your machine meets the [hardware and software requirements](prerequis
 - Ollama running locally with the model pulled: `ollama pull gemma4:26b`.
 - An Azure subscription in which you can create resources and role assignments. The [Foundry deployment README](../infra/01-foundry/README.md#resources-permissions-and-outputs) lists the exact permissions.
 
-Run all commands from the repository root, and keep the same terminal session open so the shell variables carry from one step to the next.
+Each step shows the commands for Bash on macOS (**bash**) and for PowerShell on Windows (**pwsh**). A block marked **bash or pwsh** works in both. After step 1, run all commands from the repository root, and keep the same terminal session open so the shell variables carry from one step to the next.
 
 > [!NOTE]
 > The deployment creates billable resources, including a GPT-5.4 model deployment by default, Cosmos DB, AI Search and Azure Container Apps. Generating Insights also incurs model charges.
 
-## 1. Deploy Foundry and the cloud collector
+## 1. Clone the repository
+
+**bash or pwsh**
+
+```bash
+git clone https://github.com/joergjo/offline-agent-observability.git
+cd offline-agent-observability
+```
+
+## 2. Deploy Foundry and the cloud collector
 
 Sign in, then copy the parameter template and review it:
+
+**bash**
 
 ```bash
 az login
 cp infra/01-foundry/template.bicepparam infra/01-foundry/replay.bicepparam
 ```
 
+**pwsh**
+
+```powershell
+az login
+Copy-Item infra\01-foundry\template.bicepparam infra\01-foundry\replay.bicepparam
+```
+
 In `replay.bicepparam`, check at least `namePrefix`, `location` and the model settings. The default is `gpt-5.4`, version `2026-03-05`. Insights needs GPT-5 or newer, so verify model availability and quota in your region. Existing parameter files retain their explicit model settings until you edit them. Keep `deploymentSeed` unchanged if you redeploy later. `replay.bicepparam` is git-ignored.
 
-Deploy and keep the outputs. Use the same region as `location`:
+Before you deploy for the first time, update the Azure CLI's Bicep tooling to the latest version:
+
+**bash or pwsh**
+
+```bash
+az bicep upgrade
+```
+
+Deploy and keep the outputs. Use the same region as `location`. This quickstart names the resource group `offline-replay`. You can choose any other name; if you do, use it in every later command that names the resource group, including the clean-up step.
+
+**bash**
 
 ```bash
 outputs=$(./deploy.sh offline-replay ./infra/01-foundry/replay.bicepparam swedencentral)
 ```
 
+**pwsh**
+
 ```powershell
-$outputs = ./deploy.ps1 -ResourceGroup offline-replay -ParametersFile ./infra/01-foundry/replay.bicepparam -Location swedencentral | ConvertFrom-Json
+$outputs = .\deploy.ps1 -ResourceGroup offline-replay -ParametersFile .\infra\01-foundry\replay.bicepparam -Location swedencentral | ConvertFrom-Json
 ```
 
 The script deploys Foundry and monitoring first, then the collector in Azure Container Apps. It then gives the collector permission to publish to the data collection rule. Progress and a non-secret endpoint/model and replay-resource summary go to stderr; the deployment outputs are printed as JSON on stdout.
 
-## 2. Register the sample agents in Foundry
+## 3. Register the sample agents in Foundry
 
-Export the returned project endpoint:
+Export the returned project endpoint, then register the flawed variant of all four sample agents as external agents:
+
+**bash**
 
 ```bash
 export FOUNDRY_PROJECT_ENDPOINT=$(jq -r .foundryProjectEndpoint.value <<< "$outputs")
+uv run --project tools/register-agents tools/register-agents/register_sample_agents.py
 ```
+
+**pwsh**
 
 ```powershell
 $env:FOUNDRY_PROJECT_ENDPOINT = $outputs.foundryProjectEndpoint.value
-```
-
-Register the flawed variant of all four sample agents as external agents:
-
-```bash
-uv run --project tools/register-agents tools/register-agents/register_sample_agents.py
+uv run --project tools\register-agents tools\register-agents\register_sample_agents.py
 ```
 
 You can safely run the tool again: existing matching registrations are skipped. Foundry links traces to an agent by matching the registration's ID with the `gen_ai.agent.id` attribute on its spans. See the [register-agents README](../tools/register-agents/README.md) for details.
@@ -60,51 +90,85 @@ Once registered, Foundry shows the agents as _external_ agents.
 
 ![External agents in Foundry](media/agents-in-foundry.png)
 
-## 3. Start the local collector
+## 4. Start the local collector
+
+**bash or pwsh**
 
 ```bash
 docker compose up -d
 ```
 
-The collector listens for OTLP/gRPC on `localhost:4317` and writes traces as JSON Lines to `file-exporter/traces-demo-agent.jsonl`. When that file reaches 1 MB, the collector closes it and renames it to `traces-demo-agent-<timestamp>-size.jsonl`. Only these closed files are uploaded in step 6.
+The collector listens for OTLP/gRPC on `localhost:4317` and writes traces as JSON Lines to `file-exporter/traces-demo-agent.jsonl`. When that file reaches 1 MB, the collector closes it and renames it to `traces-demo-agent-<timestamp>-size.jsonl`. Only these closed files are uploaded in step 7.
 
-From here until step 5, nothing needs Azure: the agents and the local collector stand in for the disconnected site.
+From here until step 6, nothing needs Azure: the agents and the local collector stand in for the disconnected site.
 
-## 4. Run sample agents
+## 5. Run sample agents
 
-### 4a. Run the model
+### 5a. Run the model
 
-Open a terminal window and start the model with Ollama:
+Open a second terminal window and start the model with Ollama:
+
+**bash or pwsh**
 
 ```bash
 ollama run gemma4:26b
 ```
 
-### 4b. Run one or more agents
+### 5b. Run one or more agents
+
 Each agent runs the same maintenance-triage task 10 times by default. The default variant is deliberately flawed; `--healthy` runs the control variant. Only the flawed agents are registered, so run the default variant to get Insights.
 
-| Sample | Command |
-| --- | --- |
-| C# / Agent Framework | `cd sample-agents/demo-agent-cs-maf && dotnet run --project src/DemoAgent.Maf -c Release` |
-| Go / Genkit | `cd sample-agents/demo-agent-go-genkit && go run .` |
-| Go / ADK | `cd sample-agents/demo-agent-go-adk && go run .` |
-| Python / LangChain | `cd sample-agents/demo-agent-py-langchain && uv run demo-agent-py-langchain` |
+Run any of these commands from the repository root. Each one changes into the sample's directory, runs the agent and returns to the root.
 
-Return to the repository root afterwards.
+**bash**
+
+```bash
+# C# / Agent Framework
+(cd sample-agents/demo-agent-cs-maf && dotnet run --project src/DemoAgent.Maf -c Release)
+# Go / Genkit
+(cd sample-agents/demo-agent-go-genkit && go run .)
+# Go / ADK
+(cd sample-agents/demo-agent-go-adk && go run .)
+# Python / LangChain
+(cd sample-agents/demo-agent-py-langchain && uv run demo-agent-py-langchain)
+```
+
+**pwsh**
+
+```powershell
+# C# / Agent Framework
+Push-Location sample-agents\demo-agent-cs-maf; dotnet run --project src\DemoAgent.Maf -c Release; Pop-Location
+# Go / Genkit
+Push-Location sample-agents\demo-agent-go-genkit; go run .; Pop-Location
+# Go / ADK
+Push-Location sample-agents\demo-agent-go-adk; go run .; Pop-Location
+# Python / LangChain
+Push-Location sample-agents\demo-agent-py-langchain; uv run demo-agent-py-langchain; Pop-Location
+```
 
 [Sample agents](sample-agents.md) explains the scenario, the deliberate flaws and what to look for in the traces.
 
 Before you continue, check that the collector has closed at least one file:
 
+**bash**
+
 ```bash
 ls file-exporter/traces-*-size.jsonl
 ```
 
+**pwsh**
+
+```powershell
+Get-ChildItem file-exporter\traces-*-size.jsonl
+```
+
 One run of 10 usually writes about 1 MB of traces. If no closed file exists yet, run an agent again.
 
-## 5. Create an upload SAS token
+## 6. Create an upload SAS token
 
 Create a short-lived user delegation SAS token for the collector's Azure Files share. It is signed with your Microsoft Entra identity, not a storage account key:
+
+**bash**
 
 ```bash
 storage=$(jq -r .storageAccountName.value <<< "$outputs")
@@ -112,31 +176,38 @@ share=$(jq -r .fileShareName.value <<< "$outputs")
 sas=$(./create-upload-sas.sh "$storage" "$share" 60)
 ```
 
+**pwsh**
+
 ```powershell
-$sas = ./create-upload-sas.ps1 -StorageAccount $outputs.storageAccountName.value `
-    -Share $outputs.fileShareName.value -ValidityMinutes 60
+$storage = $outputs.storageAccountName.value
+$share = $outputs.fileShareName.value
+$sas = .\create-upload-sas.ps1 -StorageAccount $storage -Share $share -ValidityMinutes 60
 ```
 
 The validity period is in minutes (default 60, maximum 10080). Both helpers print only the token; capture it rather than displaying it, and keep shell tracing, debug logging and terminal transcripts disabled. The issuer needs Storage File Delegator plus file data-access permissions; see the [user guide](user-guide.md#upload-closed-trace-backups).
 
-## 6. Upload the traces
+## 7. Upload the traces
 
 Export the token and upload the closed trace files. The source ID (`site-01` here) identifies where the traces came from and becomes part of the uploaded file names:
+
+**bash**
 
 ```bash
 export AZURE_STORAGE_SAS_TOKEN="$sas"
 ./upload-traces.sh "$storage" "$share" site-01 file-exporter/traces-*-size.jsonl
 ```
 
+**pwsh**
+
 ```powershell
 $env:AZURE_STORAGE_SAS_TOKEN = $sas
-./upload-traces.ps1 -StorageAccount $outputs.storageAccountName.value -Share $outputs.fileShareName.value `
-    -SourceId site-01 -Backup 'file-exporter/traces-*-size.jsonl'
+.\upload-traces.ps1 -StorageAccount $storage -Share $share `
+    -SourceId site-01 -Backup 'file-exporter\traces-*-size.jsonl'
 ```
 
 The script checks each file before uploading it and names the upload after a hash of its contents. Files that were already uploaded are skipped, so you can run it again after recording more traces. The collector in Azure Container Apps reads new files from the share and sends their traces to Azure Monitor.
 
-## 7. Wait for ingestion
+## 8. Wait for ingestion
 
 It usually takes a few minutes for the traces to appear in Application Insights. To check, open the Application Insights resource (`applicationInsightsName` in the outputs) in the Azure portal and use **Transaction search** or **Logs** to look for spans from the sample agents. You can also open the agent in the Foundry portal and look for its traces.
 
@@ -146,9 +217,11 @@ Once ingested, select one of the agents you have run to see its traces.
 
 ![Agent traces](media/trace-in-foundry.png)
 
-## 8. Generate Insights in Foundry
+## 9. Generate Insights in Foundry
 
 Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME` is the judge model's deployment name, returned as `foundryModelDeploymentName` (`gpt-5.4` by default):
+
+**bash**
 
 ```bash
 export FOUNDRY_MODEL_NAME=$(jq -r .foundryModelDeploymentName.value <<< "$outputs")
@@ -156,9 +229,11 @@ uv run --project tools/generate-insights tools/generate-insights/generate_insigh
   MiningMaintenanceAgent-cs-maf-flawed
 ```
 
+**pwsh**
+
 ```powershell
 $env:FOUNDRY_MODEL_NAME = $outputs.foundryModelDeploymentName.value
-uv run --project tools/generate-insights tools/generate-insights/generate_insights.py `
+uv run --project tools\generate-insights tools\generate-insights\generate_insights.py `
   MiningMaintenanceAgent-cs-maf-flawed
 ```
 
@@ -178,6 +253,8 @@ To see the generated Insights in the Foundry portal, open the agent and select *
 ## Delete the Azure resources
 
 When you no longer need the deployment, stop the local collector and delete the resource group. This removes every Azure resource the deployment created:
+
+**bash or pwsh**
 
 ```bash
 docker compose down
