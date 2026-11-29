@@ -33,6 +33,7 @@ extensions:
   azure_auth:
     managed_identity: {}
     scopes: [https://monitor.azure.com/.default]
+  health_check:
 
 exporters:
   otlp_http/azuremonitor:
@@ -57,7 +58,7 @@ service:
   telemetry:
     logs:
       level: debug
-  extensions: [azure_auth, file_storage/receiver, file_storage/exporter]
+  extensions: [health_check, azure_auth, file_storage/receiver, file_storage/exporter]
   pipelines:
     traces:
       receivers: [otlp_json_file]
