@@ -164,6 +164,9 @@ The vendored Bicep source is from
 revision `17cd7b5b39412c4afb6f5805fd6ecd7f6ee12629`.
 Its [MIT license](vendor/standard-agent-setup/LICENSE) and README are retained.
 Generated `azuredeploy.json` is not vendored; the Bicep source is compiled locally.
+`.gitattributes` checks the vendored tree out with LF line endings, so the
+unchanged files stay byte-identical to the pinned upstream revision regardless of
+`core.autocrlf`.
 
 Only `main.bicep` differs from upstream: it uses the common prefix and stable
 prefix-aware suffix, normalizes Storage names, keeps the project name independent
