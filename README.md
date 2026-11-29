@@ -44,3 +44,5 @@ For the cloud leg, the end-to-end demo uses an OpenTelemetry Collector hosted in
 ➡️&nbsp;Check the [user guide](./docs/user-guide.md) to learn about all capabilities provided by the solution accelerator.
 
 ➡️&nbsp;Read the [architecture documentation](./docs/architecture.md) to understand why the solution is designed the way it is and how the components interact.
+
+➡️&nbsp;Learn how to extend the solution in the [extension guide](./docs/extension-guide.md) to add new capabilities or make it production ready.
