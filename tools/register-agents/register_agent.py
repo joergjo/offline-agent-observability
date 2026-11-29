@@ -15,7 +15,7 @@ def resolve_project_endpoint(project_endpoint: str | None = None) -> str:
 
 
 def register_agent(agent_name: str, agent_id: str, project_endpoint: str | None = None) -> None:
-    """Register an external agent, or skip an existing registration with the same identity."""
+    """Register an external agent, or skip an existing registration with the same identifiers."""
     endpoint = resolve_project_endpoint(project_endpoint)
     if not agent_name.strip() or not agent_id.strip():
         raise ValueError("Agent name and agent ID must not be empty.")

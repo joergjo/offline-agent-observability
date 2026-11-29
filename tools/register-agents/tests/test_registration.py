@@ -254,7 +254,7 @@ def test_missing_endpoint_fails_before_authentication(monkeypatch, endpoint, hel
 
 
 @pytest.mark.parametrize(("name", "agent_id"), [("", AGENT_ID), (NAME, " "), (" ", AGENT_ID)])
-def test_empty_identity_fails_before_authentication(monkeypatch, name, agent_id):
+def test_empty_identifier_fails_before_authentication(monkeypatch, name, agent_id):
     credential = Mock()
     monkeypatch.setattr(register_agent, "DefaultAzureCredential", credential)
 
@@ -264,7 +264,7 @@ def test_empty_identity_fails_before_authentication(monkeypatch, name, agent_id)
     credential.assert_not_called()
 
 
-def test_batch_delegates_only_flawed_sample_identities_with_environment_endpoint(monkeypatch):
+def test_batch_delegates_only_flawed_sample_identifiers_with_environment_endpoint(monkeypatch):
     register = Mock()
     monkeypatch.setattr(register_sample_agents, "register_agent", register)
     monkeypatch.setenv("FOUNDRY_PROJECT_ENDPOINT", ENDPOINT)
@@ -283,10 +283,10 @@ def test_batch_delegates_only_flawed_sample_identities_with_environment_endpoint
 
 
 def test_batch_stops_on_first_failure(monkeypatch):
-    register = Mock(side_effect=[None, ValueError("Identity conflict")])
+    register = Mock(side_effect=[None, ValueError("Identifier conflict")])
     monkeypatch.setattr(register_sample_agents, "register_agent", register)
 
-    with pytest.raises(ValueError, match="Identity conflict"):
+    with pytest.raises(ValueError, match="Identifier conflict"):
         register_sample_agents.register_sample_agents(ENDPOINT)
 
     assert register.call_count == 2

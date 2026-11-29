@@ -13,7 +13,7 @@ SAMPLE_AGENTS = (
 
 
 def register_sample_agents(project_endpoint: str | None = None) -> None:
-    """Register only flawed sample identities, stopping on the first failure."""
+    """Register only the flawed samples' identifiers, stopping on the first failure."""
     endpoint = resolve_project_endpoint(project_endpoint)
     for agent_name, agent_id in SAMPLE_AGENTS:
         register_agent(agent_name, agent_id, endpoint)
@@ -21,7 +21,10 @@ def register_sample_agents(project_endpoint: str | None = None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Register four flawed sample identities using FOUNDRY_PROJECT_ENDPOINT and DefaultAzureCredential.",
+        description=(
+            "Register the four flawed samples' identifiers using "
+            "FOUNDRY_PROJECT_ENDPOINT and DefaultAzureCredential."
+        ),
     )
     parser.parse_args()
     try:
