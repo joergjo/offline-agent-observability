@@ -1,7 +1,7 @@
 # ADR 0010: Limit uploaded trace records to 900 KiB
 
 - Status: Accepted
-- Recorded: 2026-11-29, against commit `72853a3`
+- Recorded: 2026-11-29, against commit `40c0882`
 
 ## Decision
 
