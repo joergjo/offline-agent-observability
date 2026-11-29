@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -55,7 +56,7 @@ elif args[:2] == ["storage", "file"]:
         assert url.endswith(".jsonl.tmp")
         assert "--validate-content" in args
         source = args[args.index("--source") + 1]
-        state[url] = Path(source).read_text()
+        state[url] = Path(source).read_text(encoding="utf-8")
         state_path.write_text(json.dumps(state))
         if os.environ.get("FAIL_UPLOAD"):
             sys.exit(1)
@@ -91,6 +92,10 @@ class UploadTracesTests(unittest.TestCase):
         tool = tools / "az"
         tool.write_text(MOCK_TOOL)
         tool.chmod(0o755)
+        if os.name == "nt":
+            (tools / "az.cmd").write_text(
+                f'@echo off\n"{sys.executable}" "{tool}" %*\n'
+            )
         self.env = dict(
             os.environ,
             PATH=f"{tools}{os.pathsep}{os.environ['PATH']}",
@@ -230,6 +235,20 @@ class PowerShellUploadTracesTests(UploadTracesTests):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.state()), 1)
+
+    def test_preserves_sas_in_storage_arguments_and_rename_url(self):
+        sas = DELEGATION_SAS.replace(
+            "sig=test", "skt=2026-11-29T22%3A00%3A00Z&sig=test%2Bvalue%2Fmore%3D"
+        )
+        result = self.run_upload('{"resourceSpans":[]}\n', AZURE_STORAGE_SAS_TOKEN=f"?{sas}")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        self.assertEqual(len(calls), 3)
+        for _, arguments in calls[:2]:
+            self.assertEqual(arguments[arguments.index("--sas-token") + 1], sas)
+        arguments = calls[2][1]
+        url = arguments[arguments.index("--url") + 1]
+        self.assertTrue(url.endswith(f"?comp=rename&api-version=2026-10-06&{sas}"))
 
 
 class CreateUploadSasTests(unittest.TestCase):

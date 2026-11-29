@@ -33,6 +33,12 @@ $sas = $env:AZURE_STORAGE_SAS_TOKEN -replace '^\?', ''
 if ($sas -cnotmatch '^[a-zA-Z0-9%&=+._~:/-]+$') {
     throw 'SAS token contains invalid URL query characters.'
 }
+$azUsesCmd = $IsWindows -and (Get-Command az).Source -match '\.(cmd|bat)$'
+$sasArgument = $sas
+if ($azUsesCmd) {
+    # PowerShell's legacy batch-file marshalling does not quote ampersands.
+    $sasArgument = '"' + $sas + '"'
+}
 $baseUrl = "https://$StorageAccount.file.core.windows.net/$Share"
 $storageApiVersion = '2026-10-06'
 $staged = [System.IO.Path]::GetTempFileName()
@@ -79,7 +85,7 @@ inputs
             $azArgs = @(
                 'storage', 'file', 'exists'
                 '--account-name', $StorageAccount, '--share-name', $Share, '--path', $name
-                '--sas-token', $sas, '--auth-mode', 'key', '--backup-intent', '--timeout', '60'
+                '--sas-token', $sasArgument, '--auth-mode', 'key', '--backup-intent', '--timeout', '60'
                 '--query', 'exists', '--output', 'tsv', '--only-show-errors'
             )
             $exists = az @azArgs
@@ -99,7 +105,7 @@ inputs
             $azArgs = @(
                 'storage', 'file', 'upload'
                 '--account-name', $StorageAccount, '--share-name', $Share, '--path', "$name.tmp"
-                '--source', $staged, '--sas-token', $sas, '--auth-mode', 'key', '--backup-intent'
+                '--source', $staged, '--sas-token', $sasArgument, '--auth-mode', 'key', '--backup-intent'
                 '--validate-content', '--no-progress', '--timeout', '60'
                 '--output', 'none', '--only-show-errors'
             )
@@ -109,9 +115,13 @@ inputs
             }
 
             $date = [DateTime]::UtcNow.ToString('R', [Globalization.CultureInfo]::InvariantCulture)
+            $renameUrl = "${finalUrl}?comp=rename&api-version=$storageApiVersion&$sas"
+            if ($azUsesCmd) {
+                $renameUrl = '"' + $renameUrl + '"'
+            }
             $azArgs = @(
                 'rest', '--method', 'put', '--skip-authorization-header'
-                '--url', "${finalUrl}?comp=rename&api-version=$storageApiVersion&$sas"
+                '--url', $renameUrl
                 '--headers', "x-ms-version=$storageApiVersion", "x-ms-date=$date"
                 'x-ms-file-request-intent=backup'
                 "x-ms-file-rename-source=$temporaryUrl", 'x-ms-file-rename-replace-if-exists=false'
