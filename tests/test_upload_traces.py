@@ -145,11 +145,18 @@ class UploadTracesTests(unittest.TestCase):
         self.assertEqual(self.state(), {})
 
     def test_rejects_nonobject_and_oversized_records(self):
-        for content in ("[]", json.dumps({"payload": "x" * 1048576})):
+        # A compact {"payload":"..."} record is 14 bytes longer than its payload.
+        for content in ("[]", json.dumps({"payload": "x" * 921587})):
             with self.subTest(content_length=len(content)):
                 result = self.run_upload(content)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.calls(), [])
+
+    def test_accepts_record_at_size_limit(self):
+        result = self.run_upload(json.dumps({"payload": "x" * 921586}))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sum(args[:3] == ["storage", "file", "upload"]
+                             for _, args in self.calls()), 1)
 
     def test_empty_backup_is_not_uploaded(self):
         result = self.run_upload("\n  \n")

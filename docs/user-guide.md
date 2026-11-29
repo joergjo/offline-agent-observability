@@ -244,8 +244,9 @@ terminal transcript while generating or using credentials.
 The scripts accept only size-rotated `traces-*-size.jsonl` backups, not the
 actively written `traces-demo-agent.jsonl`. It validates one JSON object per
 line, skips blank lines, and writes a private temporary staged copy with a
-newline after every record. Incomplete JSON or a record exceeding the Azure
-receiver's current default `max_log_size` of 1 MiB aborts that file's upload.
+newline after every record. Incomplete JSON or a record larger than 900 KiB
+aborts that file's upload. That is the replay exporter's batch maximum, so no
+single record forces a request above 1 MB.
 This checks JSON syntax and object shape, not OTLP schema. `jq` reserializes
 the records; the original backup is never changed.
 

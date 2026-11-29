@@ -13,5 +13,6 @@ Each record states one design decision, its context, its consequences and the al
 | [0007](0007-persist-the-replay-export-queue.md) | Persist the replay export queue and accept at-least-once delivery | Accepted |
 | [0008](0008-add-a-liveness-probe-to-the-replay-collector.md) | Add a liveness probe to the replay collector | Accepted |
 | [0009](0009-keep-live-forwarding-without-durable-buffering.md) | Keep the live-forwarding collector without durable buffering | Accepted |
+| [0010](0010-limit-uploaded-records-to-900-kib.md) | Limit uploaded trace records to 900 KiB | Accepted |
 
 To add a record, copy [`adr-template.md`](adr-template.md) to the next free number and add a row to the table above.

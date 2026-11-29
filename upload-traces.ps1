@@ -46,8 +46,8 @@ inputs
 | select(test("\\S"))
 | fromjson
 | if type != "object" then error("expected a JSON object")
-  elif (tojson | utf8bytelength) > 1048576 then
-    error("record exceeds receiver max_log_size (1 MiB)")
+  elif (tojson | utf8bytelength) > 921600 then
+    error("record exceeds the 900 KiB export batch maximum")
   else .
   end
 '@

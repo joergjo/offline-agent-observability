@@ -49,14 +49,15 @@ for backup in "$@"; do
     fi
 
     printf 'Validating %s\n' "$backup"
-    # Match the receiver's current default maximum record size (1 MiB).
+    # Match the replay exporter's 900 KiB batch maximum, so no record forces a
+    # request above 1 MB (ADR 0007).
     if ! jq --binary -Rnc '
         inputs
         | select(test("\\S"))
         | fromjson
         | if type != "object" then error("expected a JSON object")
-          elif (tojson | utf8bytelength) > 1048576 then
-            error("record exceeds receiver max_log_size (1 MiB)")
+          elif (tojson | utf8bytelength) > 921600 then
+            error("record exceeds the 900 KiB export batch maximum")
           else .
           end
     ' "$backup" > "$staged"; then
