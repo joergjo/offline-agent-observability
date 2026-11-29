@@ -4,8 +4,7 @@
 
 To try out the solution accelerator end-to-end, you need either a Windows PC or a Mac. 
   
-  - Windows: Windows 10 (22H2) or newer, 
-  - 20 GB of free disk space for model downloads, and a graphics card with at least 24 GB of VRAM, such as an NVIDIA RTX 3090, 4090 or 5090, or a Radeon RX 7900 XTX.
+  - Windows: Windows 10 (22H2) or newer, 20 GB of free disk space for model downloads, and a graphics card with at least 24 GB of VRAM, such as an NVIDIA RTX 3090, 4090 or 5090, or a Radeon RX 7900 XTX.
   - Mac: Apple Silicon running macOS 27 with at least 32 GB unified memory and 20 GB of free disk space for model downloads.
 
 > [!NOTE] 
