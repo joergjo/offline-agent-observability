@@ -1,7 +1,7 @@
 # ADR 0007: Persist the replay export queue and accept at-least-once delivery
 
 - Status: Accepted
-- Recorded: 2026-11-29, against commit `fd7f2ed`
+- Recorded: 2026-11-29, against commit `65c363a`
 
 ## Decision
 
