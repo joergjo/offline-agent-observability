@@ -203,6 +203,11 @@ class UploadTracesTests(unittest.TestCase):
 
 
 class PowerShellUploadTracesTests(UploadTracesTests):
+    def setUp(self):
+        if not shutil.which("pwsh"):
+            self.skipTest("Install pwsh")
+        super().setUp()
+
     def command(self):
         return [
             "pwsh", "-NoProfile", "-File", str(SCRIPT.with_suffix(".ps1")),
