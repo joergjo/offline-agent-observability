@@ -157,11 +157,44 @@ Copy only the closed `traces-*-size.jsonl` files, not the active `traces-demo-ag
 
 The replay collector in Container Apps runs as well. To test the upload path against it, follow [quickstart steps 5 and 6](quickstart.md#5-create-an-upload-sas-token) with this deployment's outputs.
 
-### Clean up
+## Delete the Azure resources
+
+Each deployment option puts everything it creates into the resource group you passed to the deployment script, so deleting that resource group removes the deployment. Stop the local collectors first, so nothing keeps writing to the share or exporting to the deleted endpoint. `az group delete` asks for confirmation and waits until Azure has deleted every resource in the group. Your local `file-exporter`, `inbox` and `collector-state` directories stay on disk until you delete them.
+
+### Delete a full deployment
+
+```bash
+docker compose down
+az group delete --name offline-replay
+```
+
+Azure soft-deletes the Foundry account for 48 hours instead of removing it at once ([recover or purge deleted resources](https://learn.microsoft.com/azure/ai-services/recover-purge-resources)). The account name derives from the resource group, `namePrefix` and `deploymentSeed`, so redeploying with the same values into a resource group of the same name fails until the deleted account is purged. To purge it, use the `foundryAccountName` output, or the `${namePrefix}-foundry-${suffix}` name shown in the portal under the deleted resources:
+
+```bash
+az cognitiveservices account purge --name <foundry-account-name> \
+    --resource-group offline-replay --location swedencentral
+```
+
+Purging removes the account and its model deployment permanently. If you passed existing Cosmos DB, AI Search or agent storage resources by resource ID and they are in the same resource group, deleting the group deletes them as well.
+
+### Delete a collector for an existing Foundry
+
+The deployment script granted the collector's managed identity a role on your existing data collection rule, which lives outside the collector's resource group. Remove that role assignment before you delete the resource group, while the identity still exists, using `collectorPrincipalId` and `dataCollectionRuleResourceId` from the deployment outputs:
+
+```bash
+az role assignment delete --assignee <collector-principal-id> \
+    --role "Monitoring Metrics Publisher" --scope <data-collection-rule-resource-id>
+az group delete --name offline-replay
+```
+
+This leaves your Foundry project and Application Insights resource as they are. If the [enable-OTLP tool](../tools/enable-otlp/README.md) created an Azure Monitor workspace (`amw-<random hex>`) in the Application Insights resource group, it stays in place too: it now backs the OTLP ingestion of that Application Insights resource.
+
+### Delete a development deployment
 
 ```bash
 docker compose -f compose.full.yaml down
 az group delete --name offline-dev
+az ad app delete --id <client-id>
 ```
 
-Delete the service principal when you no longer need it. `file-exporter`, `inbox` and `collector-state` stay on disk until you delete them.
+The last command deletes the app registration that `az ad sp create-for-rbac` created, together with its service principal and client secret. Its role assignment goes away with the data collection rule. Remove the credentials from `.envrc` as well.

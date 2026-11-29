@@ -56,6 +56,10 @@ uv run --project tools/register-agents tools/register-agents/register_sample_age
 
 You can safely run the tool again: existing matching registrations are skipped. Foundry links traces to an agent by matching the registration's ID with the `gen_ai.agent.id` attribute on its spans. See the [register-agents README](../tools/register-agents/README.md) for details.
 
+Once registered, Foundry shows the agents as _external_ agents.
+
+![External agents in Foundry](media/agents-in-foundry.png)
+
 ## 3. Start the local collector
 
 ```bash
@@ -138,6 +142,10 @@ It usually takes a few minutes for the traces to appear in Application Insights.
 
 A successful upload does not mean the traces have been ingested yet. Wait until you can see them before you continue.
 
+Once ingested, select one of the agents you have run to see its traces.
+
+![Agent traces](media/trace-in-foundry.png)
+
 ## 8. Generate Insights in Foundry
 
 Run an on-demand Insights analysis for one registered agent. `FOUNDRY_MODEL_NAME` is the judge model's deployment name, returned as `foundryModelDeploymentName` (`gpt-5.4` by default):
@@ -156,20 +164,26 @@ uv run --project tools/generate-insights tools/generate-insights/generate_insigh
 
 Replace `cs-maf` with `go-genkit`, `go-adk` or `py-langchain` for the other samples.
 
-The tool creates a monitor for the agent if none exists and starts an analysis run. It waits for the run to finish, then prints the run summary and all active Insights as JSON. By default it analyzes traces from the last 3 hours, measured by when the traces were recorded, not when they were uploaded. If you recorded them earlier, add `--lookback-hours 24`.
+The tool creates a monitor for the agent if none exists and starts an analysis run. It waits for the run to finish, then prints the run summary and all active Insights as JSON. By default, it analyzes traces from the last 3 hours, measured by when the traces were recorded, not when they were uploaded. If you recorded them earlier, add `--lookback-hours 24`.
 
 Expect Insights about the deliberate flaws: retrying a snapshot that has expired and can't be retried, and archive queries without filters. A run can still finish with no findings. See the [generate-insights README](../tools/generate-insights/README.md) for options and the required permissions.
+
+To see the generated Insights in the Foundry portal, open the agent and select **Insights**. 
+
+![Foundry Insights](media/generated-insights.png)
 
 > [!TIP]
 > If the tool fails with an authorization error right after deployment, wait a few minutes for the role assignments to take effect and try again.
 
-## Clean up
+## Delete the Azure resources
 
-Stop the local collector, and delete the resource group when you no longer need it:
+When you no longer need the deployment, stop the local collector and delete the resource group. This removes every Azure resource the deployment created:
 
 ```bash
 docker compose down
 az group delete --name offline-replay
 ```
 
-The traces in `file-exporter/` stay on disk until you delete them.
+`az group delete` asks for confirmation and returns when Azure has deleted the resources. The traces in `file-exporter/` stay on disk until you delete them.
+
+Azure keeps the deleted Foundry account in a soft-deleted state for 48 hours. To deploy again with the same `namePrefix` and `deploymentSeed` before then, purge it first, as described in the [user guide](user-guide.md#delete-a-full-deployment).
