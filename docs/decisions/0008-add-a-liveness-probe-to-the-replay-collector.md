@@ -1,7 +1,7 @@
 # ADR 0008: Add a liveness probe to the replay collector
 
 - Status: Accepted
-- Recorded: 2026-11-29, against commit `4e3eb32`
+- Recorded: 2026-11-29, against commit `3e7ccdd`
 
 ## Decision
 
