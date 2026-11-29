@@ -53,6 +53,21 @@ collector, to simplify troubleshooting. In Azure, these logs go to the
 Container Apps environment's Log Analytics workspace, so expect a higher log
 volume and ingestion cost than at `info` level.
 
+The Azure Container Apps collector has a liveness probe on the `health_check`
+extension (`GET /` on port 13133), polled every 10 seconds after a 10-second
+delay, with a 3-second timeout. Three failed polls restart the container. The
+probe needs no ingress. In the pinned Collector v0.165.0, the extension
+reports healthy from startup until shutdown and ignores the status of
+individual components. The probe therefore detects a collector that has
+exited, hung, or lost its health endpoint. It does not detect failed or
+rejected exports, storage write errors, or a collector that keeps running
+while it loses records. Detect those through Collector logs and the internal
+metrics listed under
+[Durable replay export queue](#durable-replay-export-queue). Enabling the
+`extension.healthcheck.useComponentStatus` feature gate does not change this:
+in a local test with v0.165.0, the exporter and receiver reported OK during
+backend outages, permanent rejections and a full state volume.
+
 The deployment scripts require Azure CLI; Bash also requires `jq`, and
 PowerShell requires version 7.0 or later. Deploy as a user: the shared Storage
 module assigns file-data permissions to the deployer's user principal.

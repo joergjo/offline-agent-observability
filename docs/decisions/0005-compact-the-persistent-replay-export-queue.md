@@ -1,7 +1,7 @@
 # ADR 0005: Compact the persistent replay export queue after a backlog drains
 
 - Status: Accepted
-- Recorded: 2026-11-29, against commit `394c366`
+- Recorded: 2026-11-29, against commit `08b6772`
 
 ## Decision
 
@@ -41,6 +41,7 @@ Existing directory creation and `fsync` remain enabled. The writable `/var/lib/o
 - The dedicated scratch directory avoids the implementation's cross-filesystem copy fallback. It does not establish crash consistency on Azure SMB.
 - Pending exports remain in the compacted database. Compaction does not remove source traces, acknowledge backend ingestion, or repair the replay failure paths described in the setup guide.
 - An interrupted process can leave scratch files. Startup cleanup stays disabled, so those files require separate operator attention.
+- If the database cannot be reopened after the compacted file replaces it, the extension returns an error and keeps the closed database. Every later exporter storage operation fails while the collector keeps running. Because the receiver acknowledges records regardless of downstream errors, new traces are lost until the collector restarts. The liveness probe does not detect this state; the `compaction failure` log entry reports it. The local tests do not cover this path.
 - Local Docker tests measure database shrinkage, preserve held exports, and reopen the compacted database after a restart.
 
 ## Alternatives considered
@@ -55,9 +56,9 @@ Deleting database files is not a compaction mechanism: it discards pending expor
 
 ## Evidence
 
-- `otel-collector-config/collector.aca.yaml:23-32`, `otel-collector-config/collector.intake.yaml:21-30`: exporter storage, compaction directory, thresholds, and check interval.
-- `infra/modules/collector.bicep:71-82, 118-146`: the writable state mount and its filesystem permissions.
-- `tests/test_receiver_persistence.py:375-437`: no compaction while the backlog remains large, measured database shrinkage with held exports, subsequent delivery, and restart recovery for both configurations.
+- `otel-collector-config/collector.aca.yaml:23-32`, `otel-collector-config/collector.intake.yaml:23-32`: exporter storage, compaction directory, thresholds, and check interval.
+- `infra/modules/collector.bicep:71-82, 132-160`: the writable state mount and its filesystem permissions.
+- `tests/test_receiver_persistence.py:375-433`: no compaction while the backlog remains large, measured database shrinkage with held exports, subsequent delivery, and restart recovery for both configurations.
 - [File Storage README at v0.165.0](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/storage/filestorage/README.md): compaction settings and disabled startup defaults.
 - [Storage initialization at v0.165.0](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/storage/filestorage/extension.go): automatic creation of the database and compaction directories.
-- [Storage client at v0.165.0](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/storage/filestorage/client.go): `shouldCompact`, `getDbSize`, `Compact`, and `moveFileWithFallback`.
+- [Storage client at v0.165.0](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/extension/storage/filestorage/client.go): `shouldCompact`, `getDbSize`, `Compact`, and `moveFileWithFallback`; lines 286-293 keep the closed database when reopening fails.

@@ -437,6 +437,16 @@ class InfrastructureNamingTests(unittest.TestCase):
                            if resource["type"] == "Microsoft.App/containerApps")
                 self.assertNotIn("ingress", app["properties"]["configuration"])
                 self.assertEqual(app["properties"]["workloadProfileName"], "Consumption")
+                container = app["properties"]["template"]["containers"][0]
+                liveness = [probe for probe in container["probes"] if probe["type"] == "Liveness"]
+                self.assertEqual(len(liveness), 1)
+                config = (ROOT / "otel-collector-config" / "collector.aca.yaml").read_text()
+                health_check = re.search(
+                    r"^  health_check:\n    endpoint: 0\.0\.0\.0:(\d+)$", config, re.MULTILINE)
+                self.assertIsNotNone(health_check, "collector.aca.yaml must bind health_check on 0.0.0.0")
+                self.assertRegex(config, r"(?m)^  extensions: \[.*\bhealth_check\b.*\]$")
+                self.assertEqual(liveness[0]["httpGet"],
+                                 {"path": "/", "port": int(health_check.group(1)), "scheme": "HTTP"})
                 for mount in mounts:
                     name = collector.evaluate(mount["name"]).split("/")
                     mount_id = collector.functions["resourceId"](mount["type"], *name)
