@@ -21,9 +21,6 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2026-09-01' = {
   sku: {
     name: 'Standard_LRS'
   }
-  tags: {
-    SecurityControl: 'Ignore'
-  }
   properties: {
     allowBlobPublicAccess: false
     allowSharedKeyAccess: true
