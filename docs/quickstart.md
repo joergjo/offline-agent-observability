@@ -5,7 +5,7 @@ This guide runs the whole reference implementation on one machine. You deploy Fo
 It assumes your machine meets the [hardware and software requirements](prerequisites.md), and that you also have:
 
 - `jq` for trace uploads, and Bash or PowerShell 7.4 or later.
-- Ollama running locally with the model pulled: `ollama pull gemma4:26b`.
+- Ollama running locally with the model pulled: `ollama pull gemma4:26b` for the default model. To choose another, see [model selection](sample-agents.md#model-selection).
 - An Azure subscription in which you can create resources and role assignments. The [Foundry deployment README](../infra/01-foundry/README.md#resources-permissions-and-outputs) lists the exact permissions.
 
 Each step shows the commands for Bash on macOS (**bash**) and for PowerShell on Windows (**pwsh**). A block marked **bash or pwsh** works in both. After step 1, run all commands from the repository root, and keep the same terminal session open so the shell variables carry from one step to the next.
@@ -113,6 +113,8 @@ Open a second terminal window and start the model with Ollama:
 ```bash
 ollama run gemma4:26b
 ```
+
+For another model, use its name in the Ollama commands and pass `--model <name>` to each agent below. C# application flags follow the `--` separator, for example `dotnet run --project src/DemoAgent.Maf -c Release -- --model gemma4:e4b` from its sample directory.
 
 ### 5b. Run one or more agents
 

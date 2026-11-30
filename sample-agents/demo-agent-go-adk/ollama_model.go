@@ -15,11 +15,12 @@ import (
 	"google.golang.org/genai"
 )
 
-const modelName = "gemma4:26b"
+const defaultModelName = "gemma4:26b"
 
 // ollamaModel adapts ADK's text/function-call protocol to Ollama's native API.
 type ollamaModel struct {
 	client *http.Client
+	name   string
 }
 
 var _ model.LLM = (*ollamaModel)(nil)
@@ -71,7 +72,7 @@ type ollamaResponse struct {
 	EvalCount       *int32        `json:"eval_count"`
 }
 
-func (*ollamaModel) Name() string { return modelName }
+func (m *ollamaModel) Name() string { return m.name }
 
 func (m *ollamaModel) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
@@ -85,7 +86,7 @@ func (m *ollamaModel) GenerateContent(ctx context.Context, req *model.LLMRequest
 }
 
 func (m *ollamaModel) generate(ctx context.Context, req *model.LLMRequest) (*model.LLMResponse, error) {
-	request, err := toOllamaRequest(req)
+	request, err := toOllamaRequest(req, m.name)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func (m *ollamaModel) generate(ctx context.Context, req *model.LLMRequest) (*mod
 	return llmResponse, nil
 }
 
-func toOllamaRequest(req *model.LLMRequest) (*ollamaRequest, error) {
+func toOllamaRequest(req *model.LLMRequest, modelName string) (*ollamaRequest, error) {
 	if req == nil || req.Config == nil || req.Config.MaxOutputTokens <= 0 {
 		return nil, errors.New("Ollama requires a request with a positive output limit")
 	}

@@ -4,7 +4,7 @@ This Go 1.27 console sample uses Google ADK for Go to run the same fictional,
 read-only maintenance-evidence task as the C#, Genkit Go, and Python samples.
 ADK's `llmagent`, function tools, in-memory sessions, and runner execute the
 agent loop. A small `model.LLM` adapter connects to Ollama's native `/api/chat`
-endpoint on `127.0.0.1:11434`, using `gemma4:26b`. No Google Cloud account,
+endpoint on `127.0.0.1:11434`, defaulting to `gemma4:26b`. No Google Cloud account,
 Gemini endpoint, Azure login, or model API key is needed.
 
 **The default agent is intentionally flawed, not production guidance.** All
@@ -14,8 +14,8 @@ no equipment-control tools, writes, or real archive/sensor connections.
 
 ## Prepare
 
-Install Go 1.27 and an Ollama version supporting Gemma 4, review the model
-license, and allow enough RAM and disk for the 26B model. Then pull the model:
+Install Go 1.27 and an Ollama version supporting the selected model, review
+its license, and allow enough RAM and disk. To use the default model, pull it:
 
 ```sh
 ollama pull gemma4:26b
@@ -33,7 +33,12 @@ From the repository root, start the local collector with
 go run .                   # intentionally flawed
 go run . --healthy         # healthy control
 go run . --runs 3          # default: 10 sequential runs
+go run . --model gemma4:e4b # select another model
 ```
+
+Pull another model manually before selecting it. The shared [model selection
+reference](../../docs/sample-agents.md#model-selection) covers flag validation
+and compatibility limitations.
 
 `--runs` accepts a positive integer. Each run starts a fresh ADK session,
 conversation, and tool state for PUMP-07's last completed shift.

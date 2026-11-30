@@ -10,12 +10,13 @@ if (args is ["--help"] or ["-h"])
         DemoAgent - offline mining-site maintenance observability demo (.NET 10)
 
         Commands:
-          (no arguments)                Run the flawed agent using Ollama and gemma4:26b
+          (no arguments)                Run the flawed agent using local Ollama
           --healthy                     Run the healthy control on the same fictional task
           --runs <count>                Number of sequential runs (positive integer; default: 10)
+          --model <name>                Ollama model (non-empty; default: gemma4:26b)
           --help                        Show usage
 
-        Setup: ollama pull gemma4:26b
+        Setup: ollama pull <name> (default: gemma4:26b)
         Keep Ollama running at http://127.0.0.1:11434.
         The demo never downloads models or starts/stops the Ollama server.
 
@@ -68,8 +69,8 @@ try
         BaseAddress = new Uri("http://127.0.0.1:11434"),
         Timeout = TimeSpan.FromSeconds(180)
     };
-    using var client = new OllamaApiClient(httpClient, OllamaModel.Name);
-    Console.WriteLine($"Local Ollama model: {OllamaModel.Name}");
+    using var client = new OllamaApiClient(httpClient, options.Model);
+    Console.WriteLine($"Local Ollama model: {options.Model}");
     Console.WriteLine($"Synthetic evidence brief: {(healthy ? "healthy control" : "flawed recovery and archive overfetch")}.");
     Console.WriteLine("Synthetic-content trace capture: ENABLED.");
     await DemoScenario.RunRepeatedAsync(client, healthy, options.Runs, cancellation.Token, OllamaModel.CreateChatOptions());
@@ -84,7 +85,7 @@ catch (Exception exception) when (exception is not OutOfMemoryException)
 {
     Console.Error.WriteLine(
         $"Demo failed ({exception.GetType().Name}): {exception.Message}. " +
-        "Ensure Ollama is running locally and run 'ollama pull gemma4:26b' first.");
+        $"Ensure Ollama is running locally and run 'ollama pull {options.Model}' first.");
     return 1;
 }
 finally

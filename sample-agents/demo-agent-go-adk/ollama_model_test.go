@@ -28,7 +28,7 @@ func TestOllamaResponseValidation(t *testing.T) {
 		{"missing-usage", 200, `{"message":{"role":"assistant","content":"Fictional brief."},"done":true,"done_reason":"stop"}`, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			m := &ollamaModel{client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			m := &ollamaModel{name: defaultModelName, client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: tt.status, Body: io.NopCloser(strings.NewReader(tt.body)), Header: http.Header{}, Request: r}, nil
 			})}}
 			req := &model.LLMRequest{Config: &genai.GenerateContentConfig{MaxOutputTokens: 256}}
@@ -47,7 +47,7 @@ func TestOllamaResponseValidation(t *testing.T) {
 
 func TestOllamaCancellationAndStreaming(t *testing.T) {
 	called := false
-	m := &ollamaModel{client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	m := &ollamaModel{name: defaultModelName, client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		called = true
 		return nil, r.Context().Err()
 	})}}

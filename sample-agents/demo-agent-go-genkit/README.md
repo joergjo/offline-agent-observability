@@ -1,8 +1,8 @@
 # Go sample: Genkit with Ollama
 
 This Go 1.27 console agent runs the C# sample's fictional mining-maintenance
-task using Genkit and `gemma4:26b` on the local Ollama server
-(`127.0.0.1:11434`). It uses only synthetic, read-only tools. Its evidence
+task using Genkit on the local Ollama server (`127.0.0.1:11434`), defaulting
+to `gemma4:26b`. It uses only synthetic, read-only tools. Its evidence
 brief is not a diagnosis, prediction, or recommendation for operating equipment.
 The sample calls `genkit.Generate` with returned tool requests and runs the
 agent loop itself, instead of using Genkit's agent feature, which is in beta.
@@ -11,13 +11,13 @@ separate tool-call cap.
 
 From the repository root, start the local OTLP/gRPC collector with
 `docker compose up -d collector`. Install Go 1.27 and a version of Ollama
-that supports Gemma 4, then pull the model:
+that supports the selected model, then pull it. For the default:
 
 ```sh
 ollama pull gemma4:26b
 ```
 
-Allow enough RAM and disk for the 26B model. Keep Ollama running (start it
+Allow enough RAM and disk for the selected model. Keep Ollama running (start it
 with `ollama serve` if needed). The Go agent never pulls models. Then, from
 `sample-agents/demo-agent-go-genkit`:
 
@@ -25,7 +25,12 @@ with `ollama serve` if needed). The Go agent never pulls models. Then, from
 go run .                   # intentionally flawed
 go run . --healthy         # healthy control
 go run . --runs 3          # override the default of 10 runs
+go run . --model gemma4:e4b # select another model
 ```
+
+Pull another model manually before selecting it. The shared [model selection
+reference](../../docs/sample-agents.md#model-selection) covers flag validation
+and compatibility limitations.
 
 Both variants default to 10 sequential runs. `--runs <count>` accepts a positive
 integer. Every run starts with fresh conversation and tool state and requests

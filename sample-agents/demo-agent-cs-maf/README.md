@@ -4,7 +4,7 @@ This .NET 10 console sample uses Microsoft Agent Framework to run the same
 fictional, read-only maintenance-evidence task as the Genkit Go, ADK Go, and
 Python samples. A `ChatClientAgent` with function invocation executes the C#
 tools locally. OllamaSharp supplies the `IChatClient` through Ollama's native
-API on `127.0.0.1:11434`, using `gemma4:26b`, as described for the
+API on `127.0.0.1:11434`, defaulting to `gemma4:26b`, as described for the
 [Agent Framework Ollama provider](https://learn.microsoft.com/agent-framework/integrations/by-component/model-providers/ollama).
 No Azure login, cloud inference endpoint, or model API key is needed.
 
@@ -19,9 +19,9 @@ scenario or tools.
 
 ## Prepare
 
-Install the .NET 10 SDK and an Ollama version supporting Gemma 4, review the
-model license, and allow enough RAM and disk for the 26B model. Then pull the
-model:
+Install the .NET 10 SDK and an Ollama version supporting the selected model,
+review its license, and allow enough RAM and disk. To use
+the default model, pull it:
 
 ```sh
 ollama pull gemma4:26b
@@ -38,7 +38,12 @@ From the repository root, start the local collector with
 dotnet run --project src/DemoAgent.Maf -c Release                 # intentionally flawed
 dotnet run --project src/DemoAgent.Maf -c Release -- --healthy    # healthy control
 dotnet run --project src/DemoAgent.Maf -c Release -- --runs 3     # default: 10 sequential runs
+dotnet run --project src/DemoAgent.Maf -c Release -- --model gemma4:e4b  # select another model
 ```
+
+Pull another model manually before selecting it. The shared [model selection
+reference](../../docs/sample-agents.md#model-selection) covers flag validation
+and compatibility limitations.
 
 `--runs` accepts a positive integer, and `--help` lists all options. Each run
 starts a fresh session, conversation, and tool state for PUMP-07's last

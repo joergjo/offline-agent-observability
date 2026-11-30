@@ -19,7 +19,7 @@ This solution accelerator shows how agents in disconnected environments record O
 
 ## Sample agents
 
-All samples run the same synthetic, read-only maintenance-triage task against Ollama on loopback (`http://127.0.0.1:11434`) with a hardcoded `gemma4:26b`. They export traces only, over OTLP/gRPC to `localhost:4317` by default, and honor the standard `OTEL_EXPORTER_OTLP_*` variables.
+All samples run the same synthetic, read-only maintenance-triage task against Ollama on loopback (`http://127.0.0.1:11434`). They accept `--model <name>`; see [model selection](docs/sample-agents.md#model-selection) for defaults and validation. They export traces only, over OTLP/gRPC to `localhost:4317` by default, and honor the standard `OTEL_EXPORTER_OTLP_*` variables.
 
 - **Runtime boundaries:** The app owns the model client and OTLP export, not the Ollama server or model lifecycle. Models are pulled with `ollama pull` during setup; the app never downloads or repairs a model. Keep inference on loopback and app telemetry pointed at a local or site collector. In C#, provider options live in `OllamaModel.cs` and the scenario depends only on `IChatClient`, so Foundry Local can be added back independently.
 - **Paired comparison:** The default run deliberately retries a nonretryable expired snapshot and drops archive filters; `--healthy` is the control. Keep these flaws in code and identical across all samples (C#: `DemoScenario.cs`, `DemoTools.cs`). Preserve bounded execution (round and tool-call limits) and cancellation, and treat missing required evidence as an incomplete run. The brief reports evidence and gaps, never operating or repair advice.

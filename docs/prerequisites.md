@@ -8,14 +8,14 @@ To try out the solution accelerator end to end, you need either a Windows PC or 
   - Mac: Apple Silicon running macOS 27 with at least 32 GB of unified memory and 20 GB of free disk space for model downloads.
 
 > [!NOTE] 
-> Such high-end GPUs are required because our sample agents use Google's `gemma4:26b` model, which is fast and quite capable on modern (consumer) hardware. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the sample agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder.<br/>If your PC or Mac does not fulfill the prerequisites but has at least 16 GB of RAM, you can try to run the sample agents with a smaller model such as `gemma4:e4b`. The samples currently hardcode `gemma4:26b`, so you need to change the model name in each sample's code first. Ollama can run models on CPU only, but performance may suffer significantly.
+> The hardware requirements above target the default model, Google's `gemma4:26b`. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the sample agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder.<br/>If your PC or Mac does not fulfill the prerequisites but has at least 16 GB of RAM, you can try a smaller model such as `gemma4:e4b`. Pull it with `ollama pull gemma4:e4b` and pass `--model gemma4:e4b` to the agent; see [model selection](sample-agents.md#model-selection) for commands and limitations. Ollama can run models on CPU only, but performance may suffer significantly.
 
 ## Software
 
 - [Git](https://git-scm.com/downloads) to clone the repository.
 - The [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest) installed and logged in to your Azure subscription. The deployment scripts compile the Bicep templates with the Azure CLI's built-in [Bicep](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install#azure-cli) support, which the CLI installs on first use.
 - [jq](https://jqlang.org/download/) 1.8.2 or later, which the Bash deployment/SAS scripts and both upload scripts use to process JSON.
-- [Ollama](https://ollama.com/download) to run the `gemma4:26b` model locally for the sample agents.
+- [Ollama](https://ollama.com/download) to run the selected model locally for the sample agents.
 - The [uv](https://docs.astral.sh/uv/getting-started/installation/) Python package and project manager to run Python-based tools and sample agents.
 - [Docker Desktop](https://docs.docker.com/desktop/) to run the local OpenTelemetry collector.
 - A shell to run the scripts in the repository root:

@@ -25,24 +25,46 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
-const modelName = "gemma4:26b"
+const defaultModelName = "gemma4:26b"
+
+type demoOptions struct {
+	healthy   bool
+	runs      int
+	modelName string
+}
+
+func parseOptions(args []string) (demoOptions, error) {
+	var options demoOptions
+	flags := flag.NewFlagSet("demo-agent-go-genkit", flag.ContinueOnError)
+	flags.BoolVar(&options.healthy, "healthy", false, "refresh immediately and honor archive filters")
+	flags.IntVar(&options.runs, "runs", 10, "number of sequential runs (positive integer)")
+	flags.StringVar(&options.modelName, "model", defaultModelName, "Ollama model (non-empty name)")
+	if err := flags.Parse(args); err != nil {
+		return options, err
+	}
+	if flags.NArg() != 0 || options.runs < 1 || options.modelName == "" {
+		flags.Usage()
+		return options, errors.New("expected no positional arguments, a positive --runs value, and a non-empty --model name")
+	}
+	return options, nil
+}
 
 func main() {
-	healthy := flag.Bool("healthy", false, "refresh immediately and honor archive filters")
-	runs := flag.Int("runs", 10, "number of sequential runs (positive integer)")
-	flag.Parse()
-	if flag.NArg() != 0 || *runs < 1 {
-		log.Print("expected no positional arguments and a positive --runs value")
-		flag.Usage()
+	options, err := parseOptions(os.Args[1:])
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+	if err != nil {
+		log.Print(err)
 		os.Exit(2)
 	}
-	if err := run(*healthy, *runs); err != nil {
+	if err := run(options.healthy, options.runs, options.modelName); err != nil {
 		log.Print(err)
 		os.Exit(1)
 	}
 }
 
-func run(healthy bool, runs int) (err error) {
+func run(healthy bool, runs int, modelName string) (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	provider, err := newTraceProvider(ctx)

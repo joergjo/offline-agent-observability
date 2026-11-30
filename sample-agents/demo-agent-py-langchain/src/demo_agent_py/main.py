@@ -4,7 +4,7 @@ import time
 from contextlib import contextmanager
 from types import FrameType
 
-from demo_agent_py.ollama_model import MODEL_NAME, create_model
+from demo_agent_py.ollama_model import create_model
 from demo_agent_py.options import DemoOptions
 from demo_agent_py.scenario import MaintenanceScenario
 from demo_agent_py.telemetry import configure_telemetry
@@ -16,8 +16,8 @@ def main() -> None:
 
     telemetry = configure_telemetry()
     try:
-        model = create_model()
-        print(f"Local Ollama model: {MODEL_NAME}")
+        model = create_model(options.model)
+        print(f"Local Ollama model: {options.model}")
         print(
             "Synthetic evidence brief: "
             f"{'healthy control' if options.healthy else 'flawed recovery and archive overfetch'}."
@@ -40,7 +40,7 @@ def main() -> None:
     except Exception as exc:
         print(
             f"Demo failed ({type(exc).__name__}): {exc}. "
-            f"Ensure Ollama is running locally and run 'ollama pull {MODEL_NAME}' first.",
+            f"Ensure Ollama is running locally and run 'ollama pull {options.model}' first.",
             file=sys.stderr,
         )
         exit_code = 1

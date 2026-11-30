@@ -21,17 +21,46 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+func TestOptions(t *testing.T) {
+	t.Setenv("MODEL_NAME", "ignored:latest")
+	for _, tt := range []struct {
+		args []string
+		want demoOptions
+	}{
+		{nil, demoOptions{runs: 10, modelName: "gemma4:26b"}},
+		{[]string{"--model", "gemma4:26b"}, demoOptions{runs: 10, modelName: "gemma4:26b"}},
+		{[]string{"--healthy", "--model", "custom:latest", "--runs", "3"}, demoOptions{true, 3, "custom:latest"}},
+		{[]string{"--runs", "3", "--model", "custom:latest", "--healthy"}, demoOptions{true, 3, "custom:latest"}},
+		{[]string{"--model", "  "}, demoOptions{runs: 10, modelName: "  "}},
+		{[]string{"--model", " custom:latest "}, demoOptions{runs: 10, modelName: " custom:latest "}},
+	} {
+		got, err := parseOptions(tt.args)
+		if err != nil || got != tt.want {
+			t.Errorf("parseOptions(%q) = %+v, %v; want %+v", tt.args, got, err, tt.want)
+		}
+	}
+	for _, args := range [][]string{{"--model"}, {"--model", ""}, {"--model="}, {"--runs", "0"}, {"--unknown"}} {
+		if _, err := parseOptions(args); err == nil {
+			t.Errorf("parseOptions(%q) accepted invalid arguments", args)
+		}
+	}
+}
+
 func TestRunBatch(t *testing.T) {
 	for _, tt := range []struct {
-		name    string
-		healthy bool
-		runs    int
-		failRun int
+		name      string
+		healthy   bool
+		runs      int
+		failRun   int
+		modelName string
 	}{
-		{"single-flawed", false, 1, 0},
-		{"repeated-healthy", true, 3, 0},
-		{"ten-flawed", false, 10, 0},
-		{"stop-on-second-run-failure", false, 3, 2},
+		{"single-flawed", false, 1, 0, "gemma4:26b"},
+		{"repeated-healthy", true, 3, 0, "gemma4:26b"},
+		{"ten-flawed", false, 10, 0, "gemma4:26b"},
+		{"stop-on-second-run-failure", false, 3, 2, "gemma4:26b"},
+		{"custom-model", false, 1, 0, "custom:latest"},
+		{"whitespace-model", false, 1, 0, "  "},
+		{"padded-model", false, 1, 0, " custom:latest "},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -70,11 +99,15 @@ func TestRunBatch(t *testing.T) {
 					return nil, failure
 				}
 				var request struct {
+					Model    string
 					Messages []struct{ Role, Content string }
 					Tools    []struct{ Function struct{ Name string } }
 				}
 				if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
 					return nil, err
+				}
+				if request.Model != tt.modelName {
+					t.Errorf("request model = %q, want %q", request.Model, tt.modelName)
 				}
 				if round == 0 && len(request.Messages) != 3 {
 					t.Errorf("run %d reused conversation: %v", run, request.Messages)
@@ -103,7 +136,7 @@ func TestRunBatch(t *testing.T) {
 					t.Errorf("final round exposed tools: %v", request.Tools)
 				}
 				body, err := json.Marshal(map[string]any{
-					"model": modelName, "message": message, "done": true, "done_reason": "stop",
+					"model": tt.modelName, "message": message, "done": true, "done_reason": "stop",
 					"prompt_eval_count": 100, "eval_count": 20,
 				})
 				if err != nil {
@@ -114,7 +147,11 @@ func TestRunBatch(t *testing.T) {
 					Body: io.NopCloser(strings.NewReader(string(body))), Request: req,
 				}, nil
 			})
-			err := run(tt.healthy, tt.runs)
+			options, err := parseOptions([]string{"--model", tt.modelName})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = run(tt.healthy, tt.runs, options.modelName)
 			wantCalls := tt.runs * len(tools)
 			if tt.failRun != 0 {
 				wantCalls = (tt.failRun-1)*len(tools) + 1

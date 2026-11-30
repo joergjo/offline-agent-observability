@@ -21,15 +21,36 @@ public sealed class ScenarioTests
         Assert.Equal(new DemoOptions(true, 10), DemoOptions.Parse(["--healthy"]));
         Assert.Equal(new DemoOptions(true, 3), DemoOptions.Parse(["--healthy", "--runs", "3"]));
         Assert.Equal(new DemoOptions(true, 1), DemoOptions.Parse(["--runs", "1", "--healthy"]));
+        Assert.Equal(new DemoOptions(true, 3, "custom:latest"),
+            DemoOptions.Parse(["--healthy", "--model", "custom:latest", "--runs", "3"]));
+        Assert.Equal(new DemoOptions(true, 3, "custom:latest"),
+            DemoOptions.Parse(["--runs", "3", "--model", "custom:latest", "--healthy"]));
         string[][] invalid =
         [
             ["--runs"], ["--runs", "0"], ["--runs", "-1"], ["--runs", "abc"],
             ["--runs", "2147483648"], ["--runs", "2", "--runs", "3"],
-            ["--healthy", "--healthy"], ["--unknown"]
+            ["--healthy", "--healthy"], ["--unknown"],
+            ["--model"], ["--model", ""], ["--model", "first", "--model", "second"]
         ];
         foreach (var args in invalid)
         {
             Assert.Throws<ArgumentException>(() => DemoOptions.Parse(args));
+        }
+    }
+
+    [Fact]
+    public void ModelEnvironmentDoesNotOverrideCommandLineOrDefault()
+    {
+        var previous = Environment.GetEnvironmentVariable("MODEL_NAME");
+        try
+        {
+            Environment.SetEnvironmentVariable("MODEL_NAME", "ignored:latest");
+            Assert.Equal("gemma4:26b", DemoOptions.Parse([]).Model);
+            Assert.Equal("custom:latest", DemoOptions.Parse(["--model", "custom:latest"]).Model);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("MODEL_NAME", previous);
         }
     }
 
@@ -88,9 +109,12 @@ public sealed class ScenarioTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OllamaRequestsDisableThinkingAndSelectRecoveryToolsIncludingContinuations(bool healthy)
+    [InlineData(false, "gemma4:26b")]
+    [InlineData(true, "gemma4:26b")]
+    [InlineData(false, "custom:latest")]
+    [InlineData(false, "  ")]
+    [InlineData(false, " custom:latest ")]
+    public async Task OllamaRequestsDisableThinkingAndSelectRecoveryToolsIncludingContinuations(bool healthy, string modelName)
     {
         var spans = new ConcurrentBag<Activity>();
         using var listener = new ActivityListener
@@ -105,7 +129,8 @@ public sealed class ScenarioTests
         {
             BaseAddress = new Uri("http://127.0.0.1:11434")
         };
-        using var client = new OllamaApiClient(httpClient, OllamaModel.Name);
+        var commandLine = DemoOptions.Parse(["--model", modelName]);
+        using var client = new OllamaApiClient(httpClient, commandLine.Model);
         var tools = new DemoTools(healthy);
         await DemoScenario.RunAsync(DemoScenario.CreateAgent(client, tools, OllamaModel.CreateChatOptions()), tools,
             TestContext.Current.CancellationToken);
@@ -128,7 +153,7 @@ public sealed class ScenarioTests
         {
             using var json = JsonDocument.Parse(handler.Requests[index]);
             var root = json.RootElement;
-            Assert.Equal("gemma4:26b", root.GetProperty("model").GetString());
+            Assert.Equal(modelName, root.GetProperty("model").GetString());
             Assert.False(root.GetProperty("think").GetBoolean());
             Assert.False(root.GetProperty("stream").GetBoolean());
             Assert.False(root.TryGetProperty("tool_choice", out _));
@@ -410,7 +435,7 @@ public sealed class ScenarioTests
 
             var response = new
             {
-                model = "gemma4:26b", created_at = "2026-11-22T12:00:00Z",
+                model = root.GetProperty("model").GetString(), created_at = "2026-11-22T12:00:00Z",
                 message, done = true, done_reason = "stop", prompt_eval_count = 100, eval_count = 20
             };
             return new HttpResponseMessage(HttpStatusCode.OK)

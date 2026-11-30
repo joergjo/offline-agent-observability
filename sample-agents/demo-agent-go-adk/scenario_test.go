@@ -28,6 +28,31 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
+func TestOptions(t *testing.T) {
+	t.Setenv("MODEL_NAME", "ignored:latest")
+	for _, tt := range []struct {
+		args []string
+		want demoOptions
+	}{
+		{nil, demoOptions{runs: 10, modelName: "gemma4:26b"}},
+		{[]string{"--model", "gemma4:26b"}, demoOptions{runs: 10, modelName: "gemma4:26b"}},
+		{[]string{"--healthy", "--model", "custom:latest", "--runs", "3"}, demoOptions{true, 3, "custom:latest"}},
+		{[]string{"--runs", "3", "--model", "custom:latest", "--healthy"}, demoOptions{true, 3, "custom:latest"}},
+		{[]string{"--model", "  "}, demoOptions{runs: 10, modelName: "  "}},
+		{[]string{"--model", " custom:latest "}, demoOptions{runs: 10, modelName: " custom:latest "}},
+	} {
+		got, err := parseOptions(tt.args)
+		if err != nil || got != tt.want {
+			t.Errorf("parseOptions(%q) = %+v, %v; want %+v", tt.args, got, err, tt.want)
+		}
+	}
+	for _, args := range [][]string{{"--model"}, {"--model", ""}, {"--model="}, {"--runs", "0"}, {"--unknown"}} {
+		if _, err := parseOptions(args); err == nil {
+			t.Errorf("parseOptions(%q) accepted invalid arguments", args)
+		}
+	}
+}
+
 func TestADKWithOllamaAndOTLP(t *testing.T) {
 	var mu sync.Mutex
 	var exports []*collectortrace.ExportTraceServiceRequest
@@ -74,13 +99,17 @@ func TestADKWithOllamaAndOTLP(t *testing.T) {
 	otel.SetTracerProvider(provider)
 
 	for _, tt := range []struct {
-		name    string
-		healthy bool
-		runs    int
-		fault   string
+		name      string
+		healthy   bool
+		runs      int
+		fault     string
+		modelName string
 	}{
 		{name: "flawed", runs: 1},
 		{name: "healthy", healthy: true, runs: 1},
+		{name: "custom-model", runs: 1, modelName: "custom:latest"},
+		{name: "whitespace-model", runs: 1, modelName: "  "},
+		{name: "padded-model", runs: 1, modelName: " custom:latest "},
 		{name: "fresh-state-ten-flawed", runs: 10},
 		{name: "fresh-state-three-healthy", healthy: true, runs: 3},
 		{name: "stop-batch-on-second-failure", runs: 3, fault: "http"},
@@ -94,6 +123,15 @@ func TestADKWithOllamaAndOTLP(t *testing.T) {
 		{name: "canceled-inference", runs: 1, fault: "cancel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			var args []string
+			if tt.modelName != "" {
+				args = []string{"--model", tt.modelName}
+			}
+			options, err := parseOptions(args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			modelName := options.modelName
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			start := len(recorder.Ended())
@@ -200,7 +238,11 @@ func TestADKWithOllamaAndOTLP(t *testing.T) {
 				})
 			})
 			client := &http.Client{Transport: otelhttp.NewTransport(transport)}
-			err := runBatch(ctx, tt.healthy, tt.runs, &ollamaModel{client: client}, provider.Tracer("test"))
+			llm := &ollamaModel{client: client, name: modelName}
+			if llm.Name() != modelName {
+				t.Fatalf("model identity = %q, want %q", llm.Name(), modelName)
+			}
+			err = runBatch(ctx, tt.healthy, tt.runs, llm, provider.Tracer("test"))
 			spans := recorder.Ended()[start:]
 			if tt.fault != "" {
 				if err == nil {

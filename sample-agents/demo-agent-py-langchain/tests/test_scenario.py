@@ -12,6 +12,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from demo_agent_py.ollama_model import create_model, request_options
+from demo_agent_py.options import DemoOptions
 from demo_agent_py.scenario import MaintenanceScenario
 from demo_agent_py.tools import EXPIRED_SNAPSHOT, DemoTools
 
@@ -209,7 +210,8 @@ def test_run_rejects_missing_required_tool() -> None:
     assert tools.calls == 0
 
 
-def test_ollama_output_limit_is_sent_inside_request_options() -> None:
+@pytest.mark.parametrize("model_name", [None, "gemma4:26b", "custom:latest", "  ", " custom:latest "])
+def test_ollama_output_limit_and_selected_model_are_sent(model_name: str | None) -> None:
     captured: dict[str, object] = {}
 
     class RecordingClient:
@@ -217,13 +219,15 @@ def test_ollama_output_limit_is_sent_inside_request_options() -> None:
             captured.update(kwargs)
             raise RuntimeError("request captured")
 
-    model = create_model()
+    options = DemoOptions.parse([] if model_name is None else ["--model", model_name])
+    model = create_model(options.model)
     model._client = RecordingClient()
 
     with pytest.raises(RuntimeError, match="request captured"):
         model.bind(options=request_options(256)).invoke([HumanMessage("test")])
 
     assert "num_predict" not in captured
+    assert captured["model"] == ("gemma4:26b" if model_name is None else model_name)
     assert captured["options"] == {
         "num_ctx": 4096,
         "num_predict": 256,

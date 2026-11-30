@@ -15,9 +15,26 @@ Each sample's README covers its setup, run commands, implementation and tests.
 
 Each run asks the agent for a short evidence brief on fictional dewatering pump PUMP-07 at an Internet-disconnected mine, covering its last completed shift. To write the brief, the agent reads the pump's maintenance history from an archive and a sensor summary. The cached archive snapshot it starts with has expired, so it has to obtain a current snapshot before the history read can succeed.
 
-Inference, tools, data and the collector all stay on the site. Every sample uses `gemma4:26b` on a local Ollama server at `127.0.0.1:11434`, and exports traces over OTLP to the local collector.
+Inference, tools, data and the collector all stay on the site. Every sample uses a local Ollama server at `127.0.0.1:11434`, and exports traces over OTLP to the local collector.
 
 All data is synthetic and generated in process. The tools are read-only, and none of them controls equipment. The brief reports evidence and gaps only. It is not a diagnosis, failure prediction, operating decision or repair procedure, and the samples are not production guidance.
+
+## Model selection
+
+Every sample accepts `--model <name>` and defaults to `gemma4:26b` when the flag is omitted. A missing or empty value is a command-line error. Non-empty values are passed verbatim, including whitespace; the samples do not read `MODEL_NAME`.
+
+Pull the selected model manually before running an agent, for example `ollama pull gemma4:e4b`. From the corresponding sample directory, these commands select that model in Bash or PowerShell:
+
+```sh
+# C# / Agent Framework
+dotnet run --project src/DemoAgent.Maf -c Release -- --model gemma4:e4b
+# Go / Genkit or ADK
+go run . --model gemma4:e4b
+# Python / LangChain
+uv run demo-agent-py-langchain --model gemma4:e4b
+```
+
+The flag combines with `--healthy` and `--runs <count>`. Model selection leaves the inference settings and scenario unchanged. The samples do not check model availability or compatibility, download models, or switch to another model after a failure; request failures remain visible. Another model may fail to complete the scenario.
 
 ## Deliberate flaws
 

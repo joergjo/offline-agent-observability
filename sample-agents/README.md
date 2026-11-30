@@ -1,6 +1,6 @@
 # Sample agents
 
-Each sample implements the same synthetic maintenance-triage agent with a different framework and language. The samples run against a local Ollama model and send their traces to the local OpenTelemetry Collector. [Sample agents](../docs/sample-agents.md) describes the shared scenario and its deliberate flaws.
+Each sample implements the same synthetic maintenance-triage agent with a different framework and language. The samples run against a local Ollama model and send their traces to the local OpenTelemetry Collector. [Sample agents](../docs/sample-agents.md) describes the shared scenario and its deliberate flaws; [model selection](../docs/sample-agents.md#model-selection) covers the common `--model <name>` flag.
 
 | Directory | Framework and language | Purpose |
 | --- | --- | --- |
