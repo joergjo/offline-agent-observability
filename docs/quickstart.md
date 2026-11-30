@@ -5,7 +5,7 @@ This guide runs the whole reference implementation on one machine. You deploy Fo
 It assumes your machine meets the [hardware and software requirements](prerequisites.md), and that you also have:
 
 - `jq` for trace uploads, and Bash or PowerShell 7.4 or later.
-- Ollama running locally with the model pulled: `ollama pull gemma4:26b` for the default model. To choose another, see [model selection](sample-agents.md#model-selection).
+- Ollama running locally with the model pulled: `ollama pull gemma4:26b` for the default model. To choose another, see [model selection](sample-agents.md#model-selection). You don't need Ollama if you use the [sample traces](#5c-or-use-the-sample-traces) instead.
 - An Azure subscription in which you can create resources and role assignments. The [Foundry deployment README](../infra/01-foundry/README.md#resources-permissions-and-outputs) lists the exact permissions.
 
 Each step shows the commands for Bash on macOS (**bash**) and for PowerShell on Windows (**pwsh**). A block marked **bash or pwsh** works in both. After step 1, run all commands from the repository root, and keep the same terminal session open so the shell variables carry from one step to the next.
@@ -166,6 +166,13 @@ Get-ChildItem file-exporter\traces-*-size.jsonl
 
 One run of 10 usually writes about 1 MB of traces. If no closed file exists yet, run an agent again.
 
+### 5c. Or use the sample traces
+
+If your machine can't run the model, skip steps 4, 5a and 5b. The [`sample-traces`](../sample-traces) folder holds one closed trace file per sample, recorded with the flawed variant between 08:56 and 09:14 UTC on 30 November 2026. Their names already match the `traces-*-size.jsonl` pattern the upload scripts accept. Upload them in step 7, and widen the analysis window in step 9.
+
+> [!NOTE]
+> The sample traces keep their original timestamps, so they age. Step 9 can analyze them only until 28 February 2027. After that date, record your own traces with the sample agents instead.
+
 ## 6. Create an upload SAS token
 
 Create a short-lived user delegation SAS token for the collector's Azure Files share. It is signed with your Microsoft Entra identity, not a storage account key:
@@ -207,6 +214,21 @@ $env:AZURE_STORAGE_SAS_TOKEN = $sas
     -SourceId site-01 -Backup 'file-exporter\traces-*-size.jsonl'
 ```
 
+If you use the sample traces, upload them instead:
+
+**bash**
+
+```bash
+./upload-traces.sh "$storage" "$share" site-01 sample-traces/traces-*-size.jsonl
+```
+
+**pwsh**
+
+```powershell
+.\upload-traces.ps1 -StorageAccount $storage -Share $share `
+    -SourceId site-01 -Backup 'sample-traces\traces-*-size.jsonl'
+```
+
 The script checks each file before uploading it and names the upload after a hash of its contents. Files that were already uploaded are skipped, so you can run it again after recording more traces. The collector in Azure Container Apps reads new files from the share and sends their traces to Azure Monitor.
 
 ## 8. Wait for ingestion
@@ -241,7 +263,7 @@ uv run --project tools\generate-insights tools\generate-insights\generate_insigh
 
 Replace `cs-maf` with `go-genkit`, `go-adk` or `py-langchain` for the other samples.
 
-The tool creates a monitor for the agent if none exists and starts an analysis run. It waits for the run to finish, then prints the run summary and all active Insights as JSON. By default, it analyzes traces from the last 3 hours, measured by when the traces were recorded, not when they were uploaded. If you recorded them earlier, add `--lookback-hours 24`.
+The tool creates a monitor for the agent if none exists and starts an analysis run. It waits for the run to finish, then prints the run summary and all active Insights as JSON. By default, it analyzes traces from the last 3 hours, measured by when the traces were recorded, not when they were uploaded. If you recorded them earlier, add `--lookback-hours 24`. For the [sample traces](#5c-or-use-the-sample-traces), set `--lookback-hours` to the number of hours since 08:00 UTC on 30 November 2026. The tool accepts at most 2,160 hours (90 days), so it can't analyze the sample traces after 28 February 2027.
 
 Expect Insights about the deliberate flaws: retrying a snapshot that has expired and can't be retried, and archive queries without filters. A run can still finish with no findings. See the [generate-insights README](../tools/generate-insights/README.md) for options and the required permissions.
 

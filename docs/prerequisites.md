@@ -8,7 +8,7 @@ To try out the solution accelerator end to end, you need either a Windows PC or 
   - Mac: Apple Silicon running macOS 27 with at least 32 GB of unified memory and 20 GB of free disk space for model downloads.
 
 > [!NOTE] 
-> The hardware requirements above target the default model, Google's `gemma4:26b`. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the sample agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder.<br/>If your PC or Mac does not fulfill the prerequisites but has at least 16 GB of RAM, you can try a smaller model such as `gemma4:e4b`. Pull it with `ollama pull gemma4:e4b` and pass `--model gemma4:e4b` to the agent; see [model selection](sample-agents.md#model-selection) for commands and limitations. Ollama can run models on CPU only, but performance may suffer significantly.
+> The hardware requirements above target the default model, Google's `gemma4:26b`. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the sample agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder; [quickstart step 5c](quickstart.md#5c-or-use-the-sample-traces) shows how to use them.<br/>If your PC or Mac does not fulfill the prerequisites but has at least 16 GB of RAM, you can try a smaller model such as `gemma4:e4b`. Pull it with `ollama pull gemma4:e4b` and pass `--model gemma4:e4b` to the agent; see [model selection](sample-agents.md#model-selection) for commands and limitations. Ollama can run models on CPU only, but performance may suffer significantly.
 
 ## Software
 
