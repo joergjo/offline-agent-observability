@@ -41,7 +41,7 @@ independent choices. Each run exposes one required tool per model round,
 validates its request, permits at most eight model rounds and 12 tool calls, and
 has a ten-minute deadline.
 
-The sample creates a real LangChain agent with `create_agent`. A recovery-policy
+The sample creates a real LangChain agent with `create_agent`. Recovery-policy
 middleware controls the available tool for each model call, validates the model's
 request, and applies the 384-token tool-round or 256-token brief limit. The
 application therefore remains a deterministic paired comparison without

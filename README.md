@@ -4,19 +4,19 @@ Offline Agent Observability is a solution accelerator to make agents running in 
 
 ## Motivation
 
-Observability is an essential prerequisite for running AI agents in production. Without observability, it becomes nearly impossible to track an agent's behavior at runtime. Without, a human operator cannot understand how an agent is reasoning about its environment, what data an agent is using to make decisions, and how an agent is interacting with other systems. And since agents consume tokens when interacting with LLMs, observability is also essential to understand how many tokens are being consumed and hence the cost agents incur. 
+Observability is an essential prerequisite for running AI agents in production. Without observability, it becomes nearly impossible to track an agent's behavior at runtime. Without it, a human operator cannot understand how an agent is reasoning about its environment, what data an agent is using to make decisions, and how an agent is interacting with other systems. And since agents consume tokens when interacting with LLMs, observability is also essential to understand how many tokens are being consumed and hence the cost agents incur.
 
-For cloud-based agents, observability can be easy to implement. Many popular agent frameworks have built-in support for OpenTelemetry. Agent developers just have to bootstrap the OpenTelemetry SDK before creating the agent. Microsoft Foundry even automatically instruments agents running in Foundry's agent service, so that observability is available out-of-the-box for agents running in Foundry.
+For cloud-based agents, observability can be easy to implement. Many popular agent frameworks have built-in support for OpenTelemetry. Agent developers just have to bootstrap the OpenTelemetry SDK before creating the agent. Microsoft Foundry even automatically instruments agents running in Foundry's agent service, so that observability is available out of the box for agents running in Foundry.
 
 >For example, the [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/agents/observability?pivots=programming-language-csharp), Google's [ADK](https://adk.dev/observability/traces/) and [Genkit](https://genkit.dev/docs/go/observability/getting-started/), [LangChain](https://docs.langchain.com/langsmith/trace-with-opentelemetry), and [Spring AI](https://docs.spring.io/spring-ai/reference/observability/index.html) all have built-in support for OpenTelemetry.
 
-However, what if an agent is deployed in an environment with no standing access to the Internet? On the one hand, this means an agent has to use a locally deployed large language model and a suitable runtime. On the other hand, the agent must still be observable regardless of any technical constraints imposed by its environments. This solution accelerator demonstrates how to implement observability for agents running in such disconnected environments.
+However, what if an agent is deployed in an environment with no standing access to the Internet? On the one hand, this means an agent has to use a locally deployed large language model and a suitable runtime. On the other hand, the agent must still be observable regardless of any technical constraints imposed by its environment. This solution accelerator demonstrates how to implement observability for agents running in such disconnected environments.
 
 ## Solution overview
 
 What is a _disconnected_ environment? For the purpose of this solution accelerator, it is any runtime environment that does not provide AI agents (standing) access to the Internet. A disconnected environment could be a mine, a factory, or a ship. These environments typically have only limited IT personnel on site, and the personnel may not have the expertise to operate a locally installed observability backend.
 
-For the purpose of this solution accelerator, we assume that such environments are not entirely disconnected from the Internet. Whatever Internet access is available tough, we assume it is too limited for AI agents to send telemetry continuously at runtime, hence requiring a different approach to ship telemetry from the disconnected environment to the cloud. The solution accelerator demonstrates how to implement such an approach.
+For the purpose of this solution accelerator, we assume that such environments are not entirely disconnected from the Internet. We assume that whatever Internet access is available is too limited for AI agents to send telemetry continuously at runtime, requiring a different approach to shipping telemetry from the disconnected environment to the cloud. The solution accelerator demonstrates how to implement such an approach.
 
 How do we ship agent telemetry from a disconnected environment? We break up the typical OpenTelemetry pipeline into two legs: 
 
@@ -34,7 +34,7 @@ The repository contains all required building blocks to implement observability 
 
 ## Getting started
 
-To demonstrate the end-to-end flow, the solution accelerator provides a reference implementation that uses your local development machine as disconnected environment running one or more agents with a locally installed LLM. The sample agents are configured to export traces to a locally running OpenTelemetry collector. Hence, there is no need to actually take your machine offline. All sample agents use Ollama as the LLM provider and Google's `gemma4:26b` model. 
+To demonstrate the end-to-end flow, the solution accelerator provides a reference implementation that uses your local development machine as a disconnected environment running one or more agents with a locally installed LLM. The sample agents are configured to export traces to a locally running OpenTelemetry collector. Hence, there is no need to actually take your machine offline. All sample agents use Ollama as the LLM provider and Google's `gemma4:26b` model.
 
 For the cloud leg, the reference implementation uses an OpenTelemetry Collector hosted in Azure Container Apps and Azure Monitor as the observability backend. We also integrate Microsoft Foundry to continuously evaluate agent performance and proactively identify issues like excessive or failed tool calls. The agents are deliberately flawed to demonstrate how Microsoft Foundry can use the traces to find issues.
 
