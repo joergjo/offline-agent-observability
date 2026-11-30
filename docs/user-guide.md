@@ -79,7 +79,7 @@ You can enable OTLP ingestion on an existing Application Insights resource direc
 ```
 
 > [!NOTE]
-> Both the enable-OTLP tool and the [Application Insights Bicep code](../infra/modules/monitor.bicep) have been reengineered from the Azure portal's API calls. There is an [official ARM template](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion#deploy-the-data-collection-endpoint-and-rule) for enabling OTLP ingestion, but it does not update the Application Insights resource so that OTLP ingestion capabilities are reflected in the Azure portal.
+> Both the enable-OTLP tool and the [Application Insights Bicep code](../infra/modules/monitor.bicep) have been reverse-engineered from the Azure portal's API calls. There is an [official ARM template](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion#deploy-the-data-collection-endpoint-and-rule) for enabling OTLP ingestion, but it does not update the Application Insights resource so that OTLP ingestion capabilities are reflected in the Azure portal.
 
 If OTLP ingestion is already enabled, the tool keeps the existing Azure Monitor workspace link and only prints the values. Copy `infra/02-collector/template.bicepparam` to `replay.bicepparam` and set:
 
@@ -208,6 +208,95 @@ Copy-Item file-exporter\traces-*-size.jsonl inbox\
 Copy only the closed `traces-*-size.jsonl` files, not the active `traces-demo-agent.jsonl`. The copy skips the upload scripts' validation, including their 900 KiB per-record limit ([ADR 0010](decisions/0010-limit-uploaded-records-to-900-kib.md)). `collector-cloud` picks up new files within 10 seconds. Check its logs with `docker compose -f compose.full.yaml logs collector-cloud`, and look for the traces in Application Insights (`applicationInsightsName` in the outputs) as in [quickstart step 8](quickstart.md#8-wait-for-ingestion).
 
 The replay collector in Container Apps runs as well. To test the upload path against it, follow [quickstart steps 6 and 7](quickstart.md#6-create-an-upload-sas-token) with this deployment's outputs.
+
+## Operate the replay collector
+
+The sections below apply to every deployment option. They describe how traces reach the share, and what the replay collector keeps, retries and can still lose. The commands themselves are in [quickstart steps 6 and 7](quickstart.md#6-create-an-upload-sas-token).
+
+### Upload closed trace backups
+
+Two roles take part, and they can be on different machines:
+
+- The **issuer** runs `create-upload-sas.sh` or `create-upload-sas.ps1`, signed in with `az login`. The helper requests a [File service user delegation key](https://learn.microsoft.com/rest/api/storageservices/get-user-delegation-key-file) and never reads a storage account key. It clears inherited `AZURE_STORAGE_KEY`, `AZURE_STORAGE_CONNECTION_STRING` and `AZURE_STORAGE_SAS_TOKEN` for the request. The token covers only the named share, allows read and write over HTTPS, and is valid for 60 minutes by default and at most 10080 (seven days, the user delegation key limit). The helper needs an Azure CLI that supports `az storage share generate-sas --as-user`.
+- The **uploader** runs `upload-traces.sh` or `upload-traces.ps1` with the token in `AZURE_STORAGE_SAS_TOKEN`. It needs no `az login`, Entra account or account key. The token is deliberately not user-bound, so a storage account that enforces user-bound SAS tokens does not support this setup.
+
+The issuer needs **Storage File Delegator** at storage account scope or higher, plus data access to the share. The storage module grants the deploying user **Storage File Data Privileged Contributor** on the account, which covers data access but grants more than the token's read and write. **Storage File Delegator** has to be granted separately. A delegated SAS can never exceed the issuer's own permissions.
+
+Read permission lets the uploader check whether a file exists; write permission lets it create files, upload ranges and rename. Requests carry `x-ms-file-request-intent: backup`, which applies the issuer's permissions; it does not sign in the uploader.
+
+The token grants read and write on every file in the share, including the collector's state (see [Persistent replay checkpoints](#persistent-replay-checkpoints)). Keep its validity short, transfer it to the uploader securely, and keep it out of source control. The Azure CLI receives the token as a command argument, where local process inspection can see it, so do not enable shell tracing, CLI debug logging or terminal transcripts while it is in use.
+
+For each file, the upload script:
+
+1. Accepts only rotated `traces-*-size.jsonl` backups, never the active `traces-demo-agent.jsonl`.
+2. Checks that every non-blank line is a JSON object of at most 900 KiB ([ADR 0010](decisions/0010-limit-uploaded-records-to-900-kib.md)), and uploads nothing from a file that fails. The check covers JSON syntax and shape, not the OTLP schema. The original backup is never changed.
+3. Names the upload `traces-<source-id>-<sha256>.jsonl` and skips it if that name already exists.
+4. Uploads to `<name>.tmp` with per-range MD5 validation, then publishes the file with a server-side rename ([ADR 0004](decisions/0004-demo-uploader-with-user-delegation-sas.md)).
+
+A failure stops the script, and earlier files may already be published; rerunning it is safe. Keep the source ID stable, run one uploader per source ID at a time, and keep published files in place while reruns still need to detect them. After an uncertain rename, inspect the share before retrying.
+
+Retain local backups until their upload succeeds, and size the exporter's backup retention for the longest offline period. Rotation is size-based, so traces can stay in the active file until enough new telemetry arrives to rotate it.
+
+### Liveness probe
+
+The Container Apps collector has a liveness probe on its `health_check` extension: `GET /` on port 13133, every 10 seconds after a 10-second delay, with a 3-second timeout. Three failed polls restart the container. The probe needs no ingress ([ADR 0008](decisions/0008-add-a-liveness-probe-to-the-replay-collector.md)).
+
+In the pinned Collector v0.165.0, the extension reports healthy from startup until shutdown and ignores the status of individual components. The probe therefore restarts a collector that has exited, hung or lost its health endpoint. It does not detect failed or rejected exports, storage write errors, or a collector that keeps running while it loses records; watch the logs and metrics listed under [Durable replay export queue](#durable-replay-export-queue) for those.
+
+When you upgrade the Collector, check whether components report recoverable errors to the health check. If they do, keep recoverable errors out of the liveness signal, or every long backend outage restarts a collector that is correctly retrying from its durable queue.
+
+### Persistent replay checkpoints
+
+Both replay configurations persist file fingerprints and read offsets with `file_storage/receiver`, with `fsync` enabled. After a restart, the receiver resumes known files at their saved offsets and reads new files from the beginning. Keep the receiver ID, the storage directory and the contents of published files unchanged.
+
+| Runtime | State location |
+| --- | --- |
+| Compose (`compose.intake.yaml`, `compose.full.yaml`) | `./collector-state`, bind-mounted at `/var/lib/otelcol` |
+| Azure Container Apps | The `replay` share, mounted a second time read-write at `/var/lib/otelcol` |
+
+Checkpoints go to `receiver-state/` and the export queue to `exporter-state/`. The extensions create both directories, and neither matches the receiver's `traces-*.jsonl` pattern. In Azure, the state mount sets owner `10001:10001` and owner-only modes through SMB mount options. On Linux, make `./collector-state` writable by UID and GID `10001` before starting Compose, for example with `sudo chown 10001:10001 collector-state`.
+
+Only one collector process may use the state at a time:
+
+- Do not run both Compose replay modes against the same `collector-state`.
+- Azure runs one replica in single-revision mode, but revisions can overlap during a deployment. Stop the old revision before a replacement uses the same state.
+- The bbolt databases need working file locks, so do not mount the share with `nobrl`. Local container tests do not establish Azure SMB compatibility; check the startup logs for storage or locking errors.
+
+Starting with empty state reads all retained input again, and so does clearing the state while the collector is stopped. Preserve the whole state directory, including the export queue, when containers are recreated. Checkpoints record what was read, not what the backend ingested. Checkpoints and queued records are not written in one transaction, so a crash can duplicate records. Clearing only the queue discards pending exports; clearing only the checkpoints can replay records that are already queued or delivered.
+
+### Durable replay export queue
+
+Both replay configurations persist the Azure Monitor export queue with `file_storage/exporter`, with `fsync` enabled, in `/var/lib/otelcol/exporter-state`. Batching happens after records enter the queue; there is no in-memory `batch` processor ([ADR 0007](decisions/0007-persist-the-replay-export-queue.md)).
+
+| Setting | Value |
+| --- | --- |
+| Queue capacity | 64 MiB of serialized telemetry, two consumers. The capacity is logical and caps neither the database's size on disk nor process memory. |
+| Batching | 64 KiB target, 200 ms flush, 900 KiB maximum. The maximum keeps requests below 1 MB, because Azure Monitor documents no OTLP request size limit. A single larger span cannot be split. |
+| Input | At most four files read concurrently |
+| Memory limiter | Checks every second, refuses data above the 300 MiB soft limit, forces garbage collection above the 400 MiB hard limit |
+| Retry | Transient failures retried without a time limit; permanent rejections not retried |
+| Full queue | Intake blocks until capacity is available |
+
+Pending records resume export after a restart. Rebound compaction reclaims unused database space after a backlog drains, using a temporary directory `exporter-state/compaction` on the same filesystem ([ADR 0005](decisions/0005-compact-the-persistent-replay-export-queue.md)). Compaction pauses database access while it runs and needs room for both the original and the compacted database. The logs report `finished compaction` or `compaction failure`. An interrupted compaction can leave scratch files, which are not cleaned up at startup.
+
+The queue makes replay survive crashes and outages, but it does not make it lossless. In the pinned Collector v0.165.0, the OTLP JSON File Receiver [records parsing and downstream errors but returns success to the file reader](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.165.0/receiver/otlpjsonfilereceiver/file.go), so its offset moves on regardless. A memory-limiter refusal, a malformed record, a storage write failure or a permanent rejection can lose records. Malformed JSON can be skipped without an error log or a refused-span count. A receiver's accepted count does not prove that the backend accepted the records, and accepted traces do not guarantee a Foundry Insights finding.
+
+Watch the collector's logs and these internal metrics; Prometheus names can carry a `_total` suffix:
+
+- `otelcol_exporter_queue_size` and `otelcol_exporter_queue_capacity`
+- `otelcol_exporter_enqueue_failed_spans`
+- `otelcol_exporter_send_failed_spans`
+- `otelcol_receiver_refused_spans`
+
+The Azure collector exports none of these by default; [Adapting and extending](adapting-extending.md#alerting-on-replay-failures) describes how to alert on them. Neither configuration deletes or age-filters source files, so keep them available for deliberate recovery, and investigate failures before resetting checkpoints.
+
+The replay regression tests need Python 3 and a running Docker daemon:
+
+```bash
+python3 tests/test_receiver_persistence.py
+```
+
+They run the pinned Collector with synthetic traces against local output or a local HTTP endpoint. They cover container recreation, recovery of queued exports after abrupt termination, transient and permanent rejection, a full queue, malformed and appended input, new files, and compaction with pending exports followed by delivery and a restart. They do not establish Azure SMB compatibility, crash consistency during compaction, or ingestion into Azure Monitor.
 
 ## Delete the Azure resources
 

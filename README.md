@@ -23,14 +23,14 @@ How do we ship agent telemetry from a disconnected environment? We break up the 
 1. The first leg is the _local leg_. Agents running in a disconnected environment export traces to a _local_ OpenTelemetry collector. The local collector then stores the traces as [JSON Lines](https://jsonlines.org) on a local file system or a file share using the [File Exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/fileexporter/README.md). The File Exporter also takes care of rotating log files.<br/><br/>![First Leg](docs/media/first-leg.png)
    
 
-2. The second leg is the _cloud leg_. When there is access to the Internet, the JSONL files containing the agent traces are uploaded to cloud storage. A second, cloud-based OpenTelemetry Collector reads the JSONL files through the [OTLP JSON Files Receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/otlpjsonfilereceiver)  and exports them via OTLP to Azure Monitor. The OTLP JSON File Receiver also takes care of keeping track of which files and offsets in files the receiver has already processed.<br/><br/>![Second Leg](docs/media/second-leg.png)
+2. The second leg is the _cloud leg_. When there is access to the Internet, the JSONL files containing the agent traces are uploaded to cloud storage. A second, cloud-based OpenTelemetry Collector reads the JSONL files through the [OTLP JSON File Receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/otlpjsonfilereceiver) and exports them via OTLP to Azure Monitor. The OTLP JSON File Receiver also takes care of keeping track of which files and offsets in files the receiver has already processed.<br/><br/>![Second Leg](docs/media/second-leg.png)
 
 The repository contains all required building blocks to implement observability for agents running in disconnected environments, including:
 
 - [Infrastructure as code](./infra/README.md) to deploy the required cloud resources in Azure. We offer both a complete deployment of Foundry with an OpenTelemetry Collector and a collector-only deployment that can be used with an existing Foundry deployment.
-- A script-based Uploader to upload traces from the disconnected environment to the cloud-based OpenTelemetry collector.
+- A script-based uploader to upload traces from the disconnected environment to the cloud-based OpenTelemetry collector.
 - [Tools](./tools/README.md) to register the sample agents in Foundry and to generate insights from the uploaded traces.
-- [Sample agents](./sample-agents/README.md) that send their traces to a local OpenTelemetry collector. The included sample agents implement the same agentic capabilities, but are built using different agent frameworks and programming languages.
+- [Sample agents](./sample-agents/README.md) that send their traces to a local OpenTelemetry collector. The included sample agents implement the same agentic capabilities but are built using different agent frameworks and programming languages.
 
 ## Getting started
 
@@ -45,4 +45,4 @@ For the cloud leg, the reference implementation uses an OpenTelemetry Collector 
 
 ➡️&nbsp;Read the [architecture documentation](./docs/architecture.md) to understand why the solution is designed the way it is and how the components interact.
 
-➡️&nbsp;Learn how to extend the solution in the [extension guide](./docs/extension-guide.md) to add new capabilities or make it production ready.
+➡️&nbsp;Learn how to extend the solution in the [extension guide](./docs/adapting-extending.md) to add new capabilities or make it production ready.

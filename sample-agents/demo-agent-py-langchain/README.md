@@ -53,7 +53,7 @@ LangChain model and tool activity, plus outgoing loopback HTTP, under
 `http://localhost:4317` over gRPC.
 For HTTP/protobuf, set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` and
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Trace-specific settings
-take precedence and standard `OTEL_EXPORTER_OTLP_*` headers and credentials
+take precedence, and standard `OTEL_EXPORTER_OTLP_*` headers and credentials
 remain available. Keep the endpoint local or on the site network.
 
 Synthetic prompts, responses, tool arguments and tool results are always

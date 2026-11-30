@@ -10,7 +10,7 @@ The copy must keep two guarantees of the shipped upload scripts ([ADR 0004](deci
 
 ## Running the replay collector on Azure Kubernetes Service
 
-If a team already runs Azure Kubernetes Service, it can host the replay collector there instead of in Azure Container Apps. The collector can mount the `replay` share with a CSI driver. The limitation that one replica must read from the share at a time remains. In Kubernetes, use a single replica Deployment and assign each Deployment its own replay share.
+If a team already runs Azure Kubernetes Service, it can host the replay collector there instead of in Azure Container Apps. The collector can mount the `replay` share with a CSI driver. The limitation that one replica must read from the share at a time remains. In Kubernetes, use a single-replica Deployment and assign each Deployment its own replay share.
 
 ## Alerting on replay failures
 
