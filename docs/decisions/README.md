@@ -15,5 +15,6 @@ Each record states one design decision, its context, its consequences and the al
 | [0009](0009-keep-live-forwarding-without-durable-buffering.md) | Keep the live-forwarding collector without durable buffering | Superseded by ADR 0011 |
 | [0010](0010-limit-uploaded-records-to-900-kib.md) | Limit uploaded trace records to 900 KiB | Accepted |
 | [0011](0011-remove-the-live-forwarding-collector.md) | Remove the live-forwarding collector | Accepted |
+| [0012](0012-foundry-template.md) | Vendor the Foundry Standard Agent Setup template | Accepted |
 
 To add a record, copy [`adr-template.md`](adr-template.md) to the next free number and add a row to the table above.
