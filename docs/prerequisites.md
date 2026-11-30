@@ -8,7 +8,24 @@ To try out the solution accelerator end to end, you need either a Windows PC or 
   - Mac: Apple Silicon running macOS 27 with at least 32 GB of unified memory and 20 GB of free disk space for model downloads.
 
 > [!NOTE] 
-> The hardware requirements above target the default model, Google's `gemma4:26b`. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the sample agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder; [quickstart step 5c](quickstart.md#5c-or-use-the-sample-traces) shows how to use them.<br/>If your PC or Mac does not fulfill the prerequisites but has at least 16 GB of RAM, you can try a smaller model such as `gemma4:e4b`. Pull it with `ollama pull gemma4:e4b` and pass `--model gemma4:e4b` to the agent; see [model selection](sample-agents.md#model-selection) for commands and limitations. Ollama can run models on CPU only, but performance may suffer significantly.
+> The hardware requirements above target the default model, Google's `gemma4:26b`. We also provide sample trace files for each agent, so you can try the solution accelerator without running one of the sample agents. The sample trace files are located in the [`sample-traces`](../sample-traces) folder; [quickstart step 5c](quickstart.md#5c-or-use-the-sample-traces) shows how to use them.<br/>If your PC or Mac does not fulfill the prerequisites but has at least 16 GB of RAM, you can try a smaller model; see [smaller hardware](#smaller-hardware).
+
+### Smaller hardware
+
+On machines below the requirements above, run the sample agents with a smaller model. Pull it with `ollama pull <model>` and pass `--model <model>` to the agent; see [model selection](sample-agents.md#model-selection) for commands and limitations. We have not tested these models with the sample agents, and a smaller model may stop before it has collected all the required evidence, which the agents report as an incomplete run.
+
+| Hardware | Model | Notes |
+| --- | --- | --- |
+| Mac with 16-24 GB of unified memory | `gemma4:e4b` | Same family as the default model, so its traces are the closest to the sample trace files. |
+| | `qwen3:14b` | Stronger at multi-step tool use. Fits only when other memory-intensive apps are closed. |
+| | `qwen3:8b` | Leaves the most headroom and runs fastest. |
+| PC with a GPU with 4-8 GB of VRAM and at least 16 GB of RAM | `qwen3:4b` | Fits in 4 GB of VRAM. |
+| | `granite4:tiny-h` | A mixture-of-experts model that stays usable when part of it runs on the CPU. |
+| | `gemma4:e4b` or `qwen3:8b` | Better results than the models above, but slow when they do not fit in VRAM. |
+
+Every model must support tool calling. The sample agents also disable thinking, so prefer models that support it. Run `ollama show <model>` and check that `Capabilities` lists `tools` and, ideally, `thinking`. Run `ollama ps` while an agent runs to see whether the model runs on the GPU, on the CPU, or split between both. Ollama can run models on CPU only, but performance may suffer significantly.
+
+To compare the default run with `--healthy`, use the same model for both. Token usage is not comparable across models.
 
 ## Software
 
