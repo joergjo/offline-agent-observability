@@ -136,25 +136,35 @@ class DeploymentBehavior:
         self.assertTrue(all("delete" not in call for call in calls))
         self.assertNotIn("Deployment complete.", result.stderr)
 
+    def assert_group_tagged(self, calls):
+        self.assertEqual(calls[0], [
+            "group", "create", "--name", "offline-full", "--location", "westeurope",
+            "--output", "none",
+        ])
+        self.assertEqual(calls[1], [
+            "group", "update", "--name", "offline-full",
+            "--set", "tags.SecurityControl=Ignore", "--output", "none",
+        ])
+
     def test_full_reuses_collector_and_merges_outputs(self):
-        result, calls, template = self.run_script(["", FOUNDRY, FOUNDRY_COLLECTOR, ""])
+        result, calls, template = self.run_script(["", "", FOUNDRY, FOUNDRY_COLLECTOR, ""])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {**FOUNDRY, **FOUNDRY_COLLECTOR})
-        self.assertEqual(len(calls), 4)
-        self.assertEqual(calls[0][:2], ["group", "create"])
-        self.assertEqual(calls[1][:3], ["deployment", "group", "create"])
-        self.assertNotIn("--template-file", calls[1])
+        self.assertEqual(len(calls), 5)
+        self.assert_group_tagged(calls)
         self.assertEqual(calls[2][:3], ["deployment", "group", "create"])
-        self.assertEqual(calls[2][calls[2].index("--template-file") + 1], template)
-        self.assertEqual(calls[2][calls[2].index("--name") + 1], "offline-replay-collector-deployment")
-        self.assertIn("namePrefix=offline-replay", calls[2])
-        self.assertIn("tracesEndpoint=" + ENDPOINT, calls[2])
-        self.assertIn("existingDataCollectionRuleResourceId=" + DCR, calls[2])
-        self.assertIn("storageAccountName=offlinereplayrpl1234", calls[2])
-        self.assertEqual(calls[3][:3], ["role", "assignment", "create"])
-        self.assertEqual(calls[3][calls[3].index("--scope") + 1], DCR)
-        self.assertEqual(calls[3][calls[3].index("--assignee-object-id") + 1], PRINCIPAL)
-        self.assertEqual(calls[3][calls[3].index("--role") + 1],
+        self.assertNotIn("--template-file", calls[2])
+        self.assertEqual(calls[3][:3], ["deployment", "group", "create"])
+        self.assertEqual(calls[3][calls[3].index("--template-file") + 1], template)
+        self.assertEqual(calls[3][calls[3].index("--name") + 1], "offline-replay-collector-deployment")
+        self.assertIn("namePrefix=offline-replay", calls[3])
+        self.assertIn("tracesEndpoint=" + ENDPOINT, calls[3])
+        self.assertIn("existingDataCollectionRuleResourceId=" + DCR, calls[3])
+        self.assertIn("storageAccountName=offlinereplayrpl1234", calls[3])
+        self.assertEqual(calls[4][:3], ["role", "assignment", "create"])
+        self.assertEqual(calls[4][calls[4].index("--scope") + 1], DCR)
+        self.assertEqual(calls[4][calls[4].index("--assignee-object-id") + 1], PRINCIPAL)
+        self.assertEqual(calls[4][calls[4].index("--role") + 1],
                          "3913510d-42f4-4e42-8a64-420c390055eb")
         self.assertNotIn("rest", [call[0] for call in calls])
         for name in ("foundryProjectEndpoint", "foundryModelEndpoint",
@@ -167,10 +177,12 @@ class DeploymentBehavior:
         development = {**COLLECTOR, **outputs(applicationInsightsName="offline-appi")}
         for response in (COLLECTOR, development):
             with self.subTest(response=response):
-                result, calls, _ = self.run_script(["", response, ""])
+                result, calls, _ = self.run_script(["", "", response, ""])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(result.stdout), response)
-                self.assertEqual(len(calls), 3)
+                self.assertEqual(len(calls), 4)
+                self.assert_group_tagged(calls)
+                self.assertEqual(calls[2][:3], ["deployment", "group", "create"])
                 self.assertEqual(calls[-1][:3], ["role", "assignment", "create"])
                 self.assertNotIn("foundryModel", result.stderr)
                 self.assertIn("  fileShareName: replay\n", result.stderr)
@@ -182,7 +194,7 @@ class DeploymentBehavior:
             foundryModelVersion="custom-version",
             connectionString="synthetic-secret-must-not-appear-in-summary",
         )}
-        result, _, _ = self.run_script(["", response, FOUNDRY_COLLECTOR, ""])
+        result, _, _ = self.run_script(["", "", response, FOUNDRY_COLLECTOR, ""])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {**response, **FOUNDRY_COLLECTOR})
         self.assertIn("  foundryModelDeploymentName: custom-model\n", result.stderr)
@@ -190,16 +202,24 @@ class DeploymentBehavior:
 
     def test_invalid_summary_value_does_not_report_success(self):
         response = {**COLLECTOR, **outputs(applicationInsightsName="")}
-        result, calls, _ = self.run_script(["", response, ""])
-        self.assert_failed(result, calls, 3)
+        result, calls, _ = self.run_script(["", "", response, ""])
+        self.assert_failed(result, calls, 4)
 
     def test_no_later_stage_after_cli_failure(self):
         for responses in ([(42, "")], ["", (42, "")],
-                          ["", FOUNDRY, (42, "")], ["", FOUNDRY, FOUNDRY_COLLECTOR, (42, "")]):
+                          ["", "", (42, "")], ["", "", FOUNDRY, (42, "")],
+                          ["", "", FOUNDRY, FOUNDRY_COLLECTOR, (42, "")]):
             with self.subTest(stage=len(responses)):
                 result, calls, _ = self.run_script(responses)
                 self.assert_failed(result, calls, len(responses))
                 self.assertIn("mock Azure failure", result.stderr)
+
+    def test_tagging_failure_stops_before_deployment(self):
+        result, calls, _ = self.run_script(["", (42, "")])
+        self.assert_failed(result, calls, 2)
+        self.assert_group_tagged(calls)
+        self.assertIn("mock Azure failure", result.stderr)
+        self.assertNotIn("Deploying scenario", result.stderr)
 
     def test_incomplete_foundry_outputs_stop_before_collector(self):
         for name, value in (("traceEndpoint", ""), ("traceEndpoint", "http://unsafe"),
@@ -213,8 +233,8 @@ class DeploymentBehavior:
             with self.subTest(name=name, value=value):
                 response = copy.deepcopy(FOUNDRY)
                 response[name]["value"] = value
-                result, calls, _ = self.run_script(["", response])
-                self.assert_failed(result, calls, 2)
+                result, calls, _ = self.run_script(["", "", response])
+                self.assert_failed(result, calls, 3)
 
     def test_bad_collector_destination_or_missing_principal_blocks_role(self):
         for name, value in (("traceEndpoint", ENDPOINT + "/other"),
@@ -224,14 +244,14 @@ class DeploymentBehavior:
             with self.subTest(name=name):
                 response = copy.deepcopy(FOUNDRY_COLLECTOR)
                 response[name]["value"] = value
-                result, calls, _ = self.run_script(["", FOUNDRY, response])
-                self.assert_failed(result, calls, 3)
+                result, calls, _ = self.run_script(["", "", FOUNDRY, response])
+                self.assert_failed(result, calls, 4)
 
     def test_malformed_or_missing_outputs_do_not_assign_roles(self):
         for response in ("not-json", [], [COLLECTOR], {}, outputs(collectorPrincipalId="")):
             with self.subTest(response=response):
-                result, calls, _ = self.run_script(["", response])
-                self.assert_failed(result, calls, 2)
+                result, calls, _ = self.run_script(["", "", response])
+                self.assert_failed(result, calls, 3)
 
     def test_invalid_parameter_file_does_not_contact_azure(self):
         result, calls, _ = self.run_script([], invalid_file=True)

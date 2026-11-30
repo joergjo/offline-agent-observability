@@ -38,7 +38,7 @@ Then deploy:
 
 The examples in this guide name the resource group `offline-replay`, or `offline-dev` for the development deployment. You can choose any other name; if you do, use it in every later command that names the resource group, including the commands that delete the deployment.
 
-The script creates the resource group if needed, deploys the scenario, and then grants the collector's managed identity **Monitoring Metrics Publisher** on the data collection rule (DCR) of the Application Insights destination. The deployer therefore needs permission to assign roles at the DCR's scope. Deploy as a user, not a service principal: the storage module grants the deploying user file-data access to the replay share, which the [SAS helper](quickstart.md#6-create-an-upload-sas-token) relies on.
+The script creates the resource group if needed, sets its `SecurityControl` tag to `Ignore` while preserving other tags, deploys the scenario, and then grants the collector's managed identity **Monitoring Metrics Publisher** on the data collection rule (DCR) of the Application Insights destination. The deployer therefore needs permission to assign roles at the DCR's scope. Deploy as a user, not a service principal: the storage module grants the deploying user file-data access to the replay share, which the [SAS helper](quickstart.md#6-create-an-upload-sas-token) relies on.
 
 The script prints a non-secret summary of endpoints and resource names to stderr and the deployment outputs as ARM-style JSON to stdout, so you can capture them with `outputs=$(./deploy.sh ...)` or `ConvertFrom-Json`. A failed stage stops the script and leaves the resources it already created in place.
 

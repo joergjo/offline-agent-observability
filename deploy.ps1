@@ -67,6 +67,7 @@ function Get-OutputValue($Outputs, [string]$Name) {
 }
 
 Invoke-Azure @('group', 'create', '--name', $ResourceGroup, '--location', $Location, '--output', 'none')
+Invoke-Azure @('group', 'update', '--name', $ResourceGroup, '--set', 'tags.SecurityControl=Ignore', '--output', 'none')
 [Console]::Error.WriteLine("Deploying scenario selected by $ParametersFile...")
 $azArgs = @(
     'deployment', 'group', 'create'

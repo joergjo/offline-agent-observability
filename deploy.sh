@@ -32,6 +32,7 @@ check_outputs() {
 }
 
 az group create --name "$1" --location "$3" --output none
+az group update --name "$1" --set tags.SecurityControl=Ignore --output none
 echo "Deploying scenario selected by $2..." >&2
 outputs=$(az deployment group create \
     --resource-group "$1" \
